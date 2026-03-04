@@ -47,3 +47,12 @@ void printf(const char*, ...) __attribute__ ((format (printf, 1, 2)));
 // umalloc.c
 void* malloc(uint);
 void free(void*);
+int tfork(int n, int *pids);
+int getppid(void);
+int tfork2(int n, int *pids);
+int shm_init(void);
+int shm_detach(void);
+int shm_destroy(void);
+int shm_refcnt(void);
+uint64 shm_attach(void);
+uint64 kmap(void);

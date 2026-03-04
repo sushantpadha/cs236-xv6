@@ -107,3 +107,34 @@ sys_uptime(void)
   release(&tickslock);
   return xticks;
 }
+
+uint64
+sys_tfork(void)
+{
+    int n;
+    uint64 __pids;        //defined in UVA
+    argint(0, &n);
+    argaddr(1, &__pids);
+
+    if(__pids == 0) return -1;
+
+    pagetable_t pgtbl = myproc()->pagetable;
+    if(pgtbl == 0) return -1;
+    
+    int pids[n];
+
+    for(int i = 0; i < n; ++i) {
+        int pid = kfork();
+        if (pid < 0) return -1;
+        // if (pid == 0) return 0;
+        pids[i] = pid;
+    }
+
+    // copyout:
+    // - walk over all pages starting at dstva until you write the whole thing
+    // - in each step, do walkaddr, check for V (via walk) and W (manually)
+    int success = copyout(pgtbl, __pids, (char*)pids, sizeof(int) * n);
+    if (success < 0) return -1;
+
+    return n;
+}

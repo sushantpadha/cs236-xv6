@@ -101,6 +101,15 @@ extern uint64 sys_unlink(void);
 extern uint64 sys_link(void);
 extern uint64 sys_mkdir(void);
 extern uint64 sys_close(void);
+extern uint64 sys_tfork(void);
+extern uint64 sys_getppid(void);
+extern uint64 sys_tfork2(void);
+extern uint64 sys_shm_init(void);
+extern uint64 sys_shm_detach(void);
+extern uint64 sys_shm_destroy(void);
+extern uint64 sys_shm_refcnt(void);
+extern uint64 sys_shm_attach(void);
+extern uint64 sys_kmap(void);
 
 // An array mapping syscall numbers from syscall.h
 // to the function that handles the system call.
@@ -126,6 +135,15 @@ static uint64 (*syscalls[])(void) = {
 [SYS_link]    sys_link,
 [SYS_mkdir]   sys_mkdir,
 [SYS_close]   sys_close,
+[SYS_tfork]   sys_tfork,
+[SYS_getppid]   sys_getppid,
+[SYS_tfork2]   sys_tfork2,
+[SYS_shm_init]   sys_shm_init,
+[SYS_shm_detach]   sys_shm_detach,
+[SYS_shm_destroy]   sys_shm_destroy,
+[SYS_shm_refcnt]   sys_shm_refcnt,
+[SYS_shm_attach]   sys_shm_attach,
+[SYS_kmap]   sys_kmap,
 };
 
 void

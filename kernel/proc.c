@@ -146,6 +146,9 @@ found:
   p->context.ra = (uint64)forkret;
   p->context.sp = p->kstack + PGSIZE;
 
+  // TODO: task 2b set shared
+  p->shared = 0;
+
   return p;
 }
 
@@ -160,6 +163,12 @@ freeproc(struct proc *p)
   p->trapframe = 0;
   if(p->pagetable)
     proc_freepagetable(p->pagetable, p->sz);
+
+  // ! task 3
+  p->shared = 0;
+  if (p->kmap_kva)
+    kfree((void *)p->kmap_kva);
+
   p->pagetable = 0;
   p->sz = 0;
   p->pid = 0;
@@ -212,6 +221,8 @@ proc_freepagetable(pagetable_t pagetable, uint64 sz)
 {
   uvmunmap(pagetable, TRAMPOLINE, 1, 0);
   uvmunmap(pagetable, TRAPFRAME, 1, 0);
+  // ! task 3
+  uvmunmap(pagetable, TALK, 1, 0);
   uvmfree(pagetable, sz);
 }
 
@@ -687,4 +698,138 @@ procdump(void)
     printf("%d %s %s", p->pid, state, p->name);
     printf("\n");
   }
+}
+
+uint64
+sys_getppid(void)
+{
+    return kgetppid(myproc());
+}
+
+uint64
+kgetppid(struct proc* p)
+{
+    acquire(&wait_lock);
+    int pp = p->parent->pid;
+    release(&wait_lock);
+    return pp;
+}
+
+// Create a new process, copying the parent.
+// Sets up child kernel stack to return as if from fork() system call.
+// Uses custom parent pid
+int
+pfork(int pp)
+{
+  int i, pid;
+  struct proc *np;
+  struct proc *p = (struct proc *)findproc(pp);
+
+  // Allocate process.
+  if((np = allocproc()) == 0){
+    return -1;
+  }
+
+  // Copy user memory from parent to child.
+  if(uvmcopy(p->pagetable, np->pagetable, p->sz) < 0){
+    freeproc(np);
+    release(&np->lock);
+    return -1;
+  }
+  np->sz = p->sz;
+
+  // copy saved user registers.
+  *(np->trapframe) = *(p->trapframe);
+
+  // Cause fork to return 0 in the child.
+  np->trapframe->a0 = 0;
+
+  // increment reference counts on open file descriptors.
+  for(i = 0; i < NOFILE; i++)
+    if(p->ofile[i])
+      np->ofile[i] = filedup(p->ofile[i]);
+  np->cwd = idup(p->cwd);
+
+  safestrcpy(np->name, p->name, sizeof(p->name));
+
+  pid = np->pid;
+
+  release(&np->lock);
+
+  acquire(&wait_lock);
+  np->parent = p;
+  release(&wait_lock);
+
+  acquire(&np->lock);
+  np->state = RUNNABLE;
+  release(&np->lock);
+
+  return pid;
+}
+
+
+uint64
+findproc(int pid) {
+    struct proc *p;
+    for(p = proc; p < &proc[NPROC]; p++) {
+        acquire(&p->lock);
+        if(p->pid == pid) {
+            release(&p->lock);
+            return (uint64)p;
+        }
+        release(&p->lock);
+    }
+    return 0;
+}
+
+
+uint64
+sys_tfork2(void)
+{
+    int n;
+    uint64 __pids;        //defined in UVA
+    argint(0, &n);
+    argaddr(1, &__pids);
+
+    if(__pids == 0) return -1;
+
+    pagetable_t pgtbl = myproc()->pagetable;
+    if(pgtbl == 0) return -1;
+    
+    int pids[n];
+
+    acquire(&myproc()->lock);
+    int prev = myproc()->pid;
+    release(&myproc()->lock);
+
+    for(int i = 0; i < n; ++i) {
+        int pid = pfork(prev);
+
+        if (pid < 0) return -1;
+        if (pid == 0) return 0;
+        
+        pids[i] = pid;
+        prev = pid;
+    }
+
+    // copyout:
+    // - walk over all pages starting at dstva until you write the whole thing
+    // - in each step, do walkaddr, check for V (via walk) and W (manually)
+    int success = copyout(pgtbl, __pids, (char*)pids, sizeof(int) * n);
+    if (success < 0) return -1;
+
+    return n;
+}
+
+int
+kunused_proc_count(void)
+{
+    int cnt = 0;
+    for(int i = 0; i < NPROC; ++i) {
+        acquire(&proc[i].lock);
+        if (proc[i].state == UNUSED)
+            cnt++;
+        release(&proc[i].lock);
+    }
+    return cnt;
 }

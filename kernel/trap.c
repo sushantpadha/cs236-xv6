@@ -68,9 +68,19 @@ usertrap(void)
     syscall();
   } else if((which_dev = devintr()) != 0){
     // ok
+    // ! task 3
+    if (which_dev == 2)
+    {
+        // printf("usertrap(): interrupt %d\n", which_dev);
+        khandle_shm_cmd(p);
+    }
+
   } else if((r_scause() == 15 || r_scause() == 13) &&
             vmfault(p->pagetable, r_stval(), (r_scause() == 13)? 1 : 0) != 0) {
     // page fault on lazily-allocated page
+    // ! READ the page fault handler will NOT increment epc
+    // because we need to reissue the load coz original load didnt work
+    // this has the nice side effect to updating TLB :)
   } else {
     printf("usertrap(): unexpected scause 0x%lx pid=%d\n", r_scause(), p->pid);
     printf("            sepc=0x%lx stval=0x%lx\n", r_sepc(), r_stval());
