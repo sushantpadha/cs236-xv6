@@ -24,6 +24,15 @@ int getpid(void);
 char* sys_sbrk(int,int);
 int pause(int);
 int uptime(void);
+int pte_valid(uint64);
+void get_pteflags(uint64);
+void print_pgdirs(void);
+uint64 va_to_pte(uint64);
+uint64 va_to_pa(uint64);
+uint64 getvasize(void);
+uint64 getpasize(void);
+uint64 kva_to_pa(uint64);
+int getlazyfaults(void);
 
 // ulib.c
 int stat(const char*, struct stat*);
@@ -47,3 +56,6 @@ void printf(const char*, ...) __attribute__ ((format (printf, 1, 2)));
 // umalloc.c
 void* malloc(uint);
 void free(void*);
+
+// task 4c
+int ugetpid(void);

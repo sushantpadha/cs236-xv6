@@ -4,6 +4,22 @@
 
 #include <stdarg.h>
 
+// task 4c write ugetpid()
+
+int
+ugetpid()
+{
+    const unsigned long long PGSIZE = 4096;
+    const unsigned long long MAXVA = (1L << (9 + 9 + 9 + 12 - 1));
+    const unsigned long long TRAMPOLINE = (MAXVA - PGSIZE);
+    const unsigned long long TRAPFRAME = (TRAMPOLINE - PGSIZE);
+
+    // printf("i was here for %d\n", getpid());
+    // printf("addr is: %p\n", (void*)((TRAPFRAME-PGSIZE)));
+
+    return *((int*)((TRAPFRAME-PGSIZE)+0));
+}
+
 static char digits[] = "0123456789ABCDEF";
 
 static void

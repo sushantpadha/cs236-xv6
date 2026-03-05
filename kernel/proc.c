@@ -26,6 +26,12 @@ extern char trampoline[]; // trampoline.S
 // must be acquired before any p->lock.
 struct spinlock wait_lock;
 
+int
+kpte_valid(uint64 va)
+{
+  return ismapped(myproc()->pagetable, va);
+}
+
 // Allocate a page for each process's kernel stack.
 // Map it high in memory, followed by an invalid
 // guard page.
@@ -132,6 +138,14 @@ found:
     return 0;
   }
 
+  // task 4c alloc a steroid frame
+  if((p->steroid = (struct steroid *)kalloc()) == 0) {
+    freeproc(p);
+    release(&p->lock);
+    return 0;
+  }
+  p->steroid->pid = p->pid;
+
   // An empty user page table.
   p->pagetable = proc_pagetable(p);
   if(p->pagetable == 0){
@@ -158,6 +172,10 @@ freeproc(struct proc *p)
   if(p->trapframe)
     kfree((void*)p->trapframe);
   p->trapframe = 0;
+  // task 4c
+  if(p->steroid)
+    kfree((void*)p->steroid);
+  p->steroid = 0;
   if(p->pagetable)
     proc_freepagetable(p->pagetable, p->sz);
   p->pagetable = 0;
@@ -202,6 +220,15 @@ proc_pagetable(struct proc *p)
     return 0;
   }
 
+  if(mappages(pagetable, TRAPFRAME-PGSIZE, PGSIZE,
+                (uint64)(p->steroid), PTE_R | PTE_U) < 0) {
+    uvmunmap(pagetable, TRAMPOLINE, 1, 0);
+    uvmunmap(pagetable, TRAPFRAME, 1, 0);
+    // ! uvmfree does NOT teach beyond va=sz when freeing
+    uvmfree(pagetable, 0);
+    return 0;
+  }
+
   return pagetable;
 }
 
@@ -212,6 +239,7 @@ proc_freepagetable(pagetable_t pagetable, uint64 sz)
 {
   uvmunmap(pagetable, TRAMPOLINE, 1, 0);
   uvmunmap(pagetable, TRAPFRAME, 1, 0);
+  uvmunmap(pagetable, TRAPFRAME-PGSIZE, 1, 0); // task 4c gotta make sure to free it
   uvmfree(pagetable, sz);
 }
 
@@ -241,7 +269,7 @@ growproc(int n)
 
   sz = p->sz;
   if(n > 0){
-    if(sz + n > TRAPFRAME) {
+    if(sz + n > TRAPFRAME-PGSIZE) { // task 4c this is the NEW write boundary
       return -1;
     }
     if((sz = uvmalloc(p->pagetable, sz, sz + n, PTE_W)) == 0) {

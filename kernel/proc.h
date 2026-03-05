@@ -79,6 +79,11 @@ struct trapframe {
   /* 280 */ uint64 t6;
 };
 
+// task 4c steriod
+struct steroid {
+    uint64 pid;
+};
+
 enum procstate { UNUSED, USED, SLEEPING, RUNNABLE, RUNNING, ZOMBIE };
 
 // Per-process state
@@ -104,4 +109,7 @@ struct proc {
   struct file *ofile[NOFILE];  // Open files
   struct inode *cwd;           // Current directory
   char name[16];               // Process name (debugging)
+
+  uint64 pfcount;               // task 3c page fault count
+  struct steroid* steroid;      // task 4c the steroids page
 };

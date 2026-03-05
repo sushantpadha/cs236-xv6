@@ -101,6 +101,15 @@ extern uint64 sys_unlink(void);
 extern uint64 sys_link(void);
 extern uint64 sys_mkdir(void);
 extern uint64 sys_close(void);
+extern uint64 sys_pte_valid(void);
+extern uint64 sys_get_pteflags(void);
+extern uint64 sys_print_pgdirs(void);
+extern uint64 sys_va_to_pte(void);
+extern uint64 sys_va_to_pa(void);
+extern uint64 sys_getvasize(void);
+extern uint64 sys_getpasize(void);
+extern uint64 sys_getlazyfaults(void);
+extern uint64 sys_kva_to_pa(void);
 
 // An array mapping syscall numbers from syscall.h
 // to the function that handles the system call.
@@ -126,6 +135,15 @@ static uint64 (*syscalls[])(void) = {
 [SYS_link]    sys_link,
 [SYS_mkdir]   sys_mkdir,
 [SYS_close]   sys_close,
+[SYS_pte_valid] sys_pte_valid,
+[SYS_get_pteflags] sys_get_pteflags,
+[SYS_print_pgdirs] sys_print_pgdirs,
+[SYS_va_to_pte] sys_va_to_pte,
+[SYS_va_to_pa] sys_va_to_pa,
+[SYS_getvasize]   sys_getvasize,
+[SYS_getpasize]   sys_getpasize,
+[SYS_getlazyfaults]   sys_getlazyfaults,
+[SYS_kva_to_pa]   sys_kva_to_pa,
 };
 
 void

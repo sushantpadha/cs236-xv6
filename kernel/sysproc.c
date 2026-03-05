@@ -7,6 +7,61 @@
 #include "proc.h"
 #include "vm.h"
 
+
+// syscall wrapper for kva_to_pa
+uint64
+sys_kva_to_pa(void)
+{
+  uint64 va;
+  argaddr(0, (uint64*)&va);
+  return kkva_to_pa(va);
+}
+
+// Added by add_syscall.py
+uint64
+sys_getlazyfaults(void)
+{
+  return myproc()->pfcount;
+}
+
+uint64
+sys_getpasize(void)
+{
+  uint64 sz = myproc()->sz;
+  pagetable_t pgtbl = myproc()->pagetable;
+  int count = 0;
+  for(int i = 0; i < sz; i+=PGSIZE) {
+    if (ismapped(pgtbl, i)) count++;
+  }
+  return count * PGSIZE;
+}
+
+uint64
+sys_getvasize(void)
+{
+    return myproc()->sz;
+}
+
+uint64
+sys_get_pteflags(void)
+{
+  uint64 v; argaddr(0, &v);
+  pte_t *pp = walk(myproc()->pagetable, v, 0);
+  /// i am done with making k* functions for readability it is what itis
+  if (pp==0) return -1;
+  pte_t p = *pp;
+  printf("VA: %p -> R:%d W:%d X:%d U:%d\n", (void*)p, (p&PTE_R)>0, (p&PTE_W)>0, (p&PTE_X)>0, (p&PTE_U)>0);
+  return 0;
+}
+
+uint64
+sys_pte_valid(void)
+{
+  uint64 p;
+  argaddr(0, &p);
+  return (uint64)kpte_valid(p);
+}
+
 uint64
 sys_exit(void)
 {

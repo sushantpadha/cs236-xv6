@@ -8,6 +8,7 @@
 #include "proc.h"
 #include "fs.h"
 
+
 /*
  * the kernel's page table.
  */
@@ -16,6 +17,51 @@ pagetable_t kernel_pagetable;
 extern char etext[];  // kernel.ld sets this to end of kernel code.
 
 extern char trampoline[]; // trampoline.S
+
+uint64
+kkva_to_pa(uint64 va)
+{
+  pte_t* pte = walk(kernel_pagetable, va, 0);
+  if (pte == 0 || *pte == 0) return -1;
+  return PTE2PA(*pte);
+}
+
+uint64
+sys_va_to_pa(void)
+{
+  uint64 va; argaddr(0, &va);
+//   printf("recieved %p\n\n", (void*)va);
+  pte_t *pte = walk(myproc()->pagetable, va, 0);
+
+//   printf("(sys_va_to_pa) pte: %p\n\n", (void*)(*pte));
+
+  if (pte == 0) return -1;
+
+  uint64 pa = PTE2PA(*pte);
+
+  return (pa==0 ? -1 : pa);
+}
+
+uint64
+sys_va_to_pte(void)
+{
+  uint64 va; argaddr(0, &va);
+  pte_t * pte = walk(myproc()->pagetable, va, 0);
+  if (pte == 0) return -1;
+  return (uint64)(*pte);
+}
+
+uint64
+sys_print_pgdirs(void)
+{
+  // alternativelt: myproc()->trapframe->kernel_satp is written to as well for switching, used by trampoline
+  printf("K : %p\n", (void*)kernel_pagetable);
+  printf("U : %p\n", (void*)myproc()->pagetable);
+  printf("R : %p\n", (void*)(r_satp() << 12));
+  return 0;
+}
+
+// -------------------------------------------------------------------------------------------------------
 
 // Make a direct-map page table for the kernel.
 pagetable_t
@@ -454,6 +500,8 @@ vmfault(pagetable_t pagetable, uint64 va, int read)
 {
   uint64 mem;
   struct proc *p = myproc();
+
+  p->pfcount++; // task 3c
 
   if (va >= p->sz)
     return 0;

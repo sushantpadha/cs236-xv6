@@ -20,3 +20,12 @@
 #define SYS_link   19
 #define SYS_mkdir  20
 #define SYS_close  21
+#define SYS_pte_valid  22
+#define SYS_get_pteflags 23
+#define SYS_print_pgdirs 24
+#define SYS_va_to_pte 25
+#define SYS_va_to_pa 26
+#define SYS_getvasize 27
+#define SYS_getpasize 28
+#define SYS_getlazyfaults 29
+#define SYS_kva_to_pa 30
