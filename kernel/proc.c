@@ -20,6 +20,8 @@ static void freeproc(struct proc *p);
 
 extern char trampoline[]; // trampoline.S
 
+int do_prio_sched = 0;
+
 // helps ensure that wakeups of wait()ing
 // parents are not lost. helps obey the
 // memory model when using p->parent.
@@ -145,6 +147,17 @@ found:
   memset(&p->context, 0, sizeof(p->context));
   p->context.ra = (uint64)forkret;
   p->context.sp = p->kstack + PGSIZE;
+
+  // ! task 2
+  memset(&p->switch_ins, 0, sizeof(p->switch_ins));
+  memset(&p->switch_outs, 0, sizeof(p->switch_outs));
+//   printf("reset switch_in/out: %d\n", (int)p->switch_ins[7]);
+
+  // ! task 3
+  p->prio = 0;
+
+  // ! task 4
+  p->cpu_aff = (~0);
 
   return p;
 }
@@ -437,23 +450,46 @@ scheduler(void)
     intr_on();
     intr_off();
 
+    int no_high_prio = 0; // 1 = saw all processes; none are high prio
     int found = 0;
+    int cpuid_mask = (1<<cpuid()); // always well-defined
+
+loop:
     for(p = proc; p < &proc[NPROC]; p++) {
       acquire(&p->lock);
-      if(p->state == RUNNABLE) {
+      // ! task 4: check affinity
+      if(p->state == RUNNABLE && (p->cpu_aff & cpuid_mask)) {
+
+        // ! task 3: prio matters & we are not done looping atleast once & this process is not high prio
+        if (do_prio_sched && no_high_prio == 0 && p->prio < 1) {
+            release(&p->lock);
+            continue;
+        }
+
         // Switch to chosen process.  It is the process's job
         // to release its lock and then reacquire it
         // before jumping back to us.
         p->state = RUNNING;
         c->proc = p;
         swtch(&c->context, &p->context);
+        // ! task 2
+        p->switch_outs[cpuid()]++;
+        // printf("[pid %d] out\n", p->pid);
 
         // Process is done running for now.
         // It should have changed its p->state before coming back.
         c->proc = 0;
         found = 1;
+        // ! we just scheduled something; now start looking for high prio again (pretty inefficient)
+        // ! i can rely on the entire loop starting again to reset this flag
+        // no_high_prio = 0;
       }
       release(&p->lock);
+    }
+    // ! task 3
+    if (do_prio_sched && no_high_prio == 0 && found == 0) {
+        no_high_prio = 1;
+        goto loop;
     }
     if(found == 0) {
       // nothing to run; stop running on this core until an interrupt.
@@ -485,7 +521,11 @@ sched(void)
     panic("sched interruptible");
 
   intena = mycpu()->intena;
+  // ! task 2
+  // ! lock is being held ; interrupts are disabled :check:
   swtch(&p->context, &mycpu()->context);
+  p->switch_ins[cpuid()]++;
+
   mycpu()->intena = intena;
 }
 
@@ -509,32 +549,54 @@ forkret(void)
   static int first = 1;
   struct proc *p = myproc();
 
+  // ! task 1: still holding lock
+  int pid = p->pid;
+
+  // ! task 2: interrupts are disabled by scheduler
+  p->switch_ins[cpuid()]++;
+//   printf("[pid %d] in forkret\n", p->pid);
+  
   // Still holding p->lock from scheduler.
   release(&p->lock);
 
-  if (first) {
-    // File system initialization must be run in the context of a
-    // regular process (e.g., because it calls sleep), and thus cannot
-    // be run from main().
-    fsinit(ROOTDEV);
-
-    first = 0;
-    // ensure other cores see first=0.
-    __sync_synchronize();
-
-    // We can invoke kexec() now that file system is initialized.
-    // Put the return value (argc) of kexec into a0.
-    p->trapframe->a0 = kexec("/init", (char *[]){ "/init", 0 });
-    if (p->trapframe->a0 == -1) {
-      panic("exec");
-    }
+  int ppid;
+  if (pid == 1) {
+    ppid = -1;
+  } else {
+    acquire(&p->parent->lock);
+    ppid = p->parent->pid;
+    release(&p->parent->lock);
   }
+  
+  ppid++;
+//   printf("[pid %d] ppid=%d ra=%p kstack=%p\n", pid, ppid, (void*)p->context.ra, (void*)p->context.sp);
+  
+  if (first) {
+      // File system initialization must be run in the context of a
+      // regular process (e.g., because it calls sleep), and thus cannot
+      // be run from main().
+      fsinit(ROOTDEV);
+      
+      first = 0;
+      // ensure other cores see first=0.
+      __sync_synchronize();
+      
+      // We can invoke kexec() now that file system is initialized.
+      // Put the return value (argc) of kexec into a0.
+      p->trapframe->a0 = kexec("/init", (char *[]){ "/init", 0 });
+      if (p->trapframe->a0 == -1) {
+          panic("exec");
+        }
+    }
+    
 
   // return to user space, mimicing usertrap()'s return.
   prepare_return();
   uint64 satp = MAKE_SATP(p->pagetable);
   uint64 trampoline_userret = TRAMPOLINE + (userret - trampoline);
   ((void (*)(uint64))trampoline_userret)(satp);
+
+  //! this is a cdecl for ptr to func that takes uint64, returns void; is being called with argument `satp`
 }
 
 // Sleep on channel chan, releasing condition lock lk.
@@ -559,6 +621,7 @@ sleep(void *chan, struct spinlock *lk)
   p->state = SLEEPING;
 
   sched();
+//   printf("i was gone but i am back\n");
 
   // Tidy up.
   p->chan = 0;

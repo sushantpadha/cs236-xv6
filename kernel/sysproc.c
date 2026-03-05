@@ -7,6 +7,45 @@
 #include "proc.h"
 #include "vm.h"
 
+// ! task 4
+uint64 sys_setcpuaffinity(void) {
+    int n; argint(0, &n);
+    myproc()->cpu_aff = n;
+    return 0;
+}
+
+// ! task 3
+uint64 sys_setprioritysched(void) {
+    extern int do_prio_sched;
+    int n; argint(0, &n);
+    if (n == 0) do_prio_sched = 0;
+    if (n == 1) do_prio_sched = 1;
+    else return -1;
+    return 0;
+}
+
+uint64 sys_setpriority(void) {
+    int n; argint(0, &n);
+    if (n>1) myproc()->prio = 1;
+    else myproc()->prio = 0;
+
+    return 0;
+}
+
+// ! task 2
+uint64 sys_getschedstatus(void) {
+    uint64 in, out;
+    argaddr(0, &in);
+    argaddr(1, &out);
+    
+    int* in_int = myproc()->switch_ins;
+    int* out_int = myproc()->switch_outs;
+
+    if (copyout(myproc()->pagetable, in, (char*)in_int, sizeof(int)*NCPU) < 0) return -1;
+    if (copyout(myproc()->pagetable, out, (char*)out_int, sizeof(int)*NCPU) < 0) return -1;
+    return 0;
+}
+
 uint64
 sys_exit(void)
 {
@@ -81,6 +120,7 @@ sys_pause(void)
       return -1;
     }
     sleep(&ticks, &tickslock);
+    // printf("i woke up\n");
   }
   release(&tickslock);
   return 0;

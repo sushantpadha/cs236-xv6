@@ -101,6 +101,10 @@ extern uint64 sys_unlink(void);
 extern uint64 sys_link(void);
 extern uint64 sys_mkdir(void);
 extern uint64 sys_close(void);
+extern uint64 sys_getschedstatus(void);
+extern uint64 sys_setprioritysched(void);
+extern uint64 sys_setpriority(void);
+extern uint64 sys_setcpuaffinity(void);
 
 // An array mapping syscall numbers from syscall.h
 // to the function that handles the system call.
@@ -126,6 +130,10 @@ static uint64 (*syscalls[])(void) = {
 [SYS_link]    sys_link,
 [SYS_mkdir]   sys_mkdir,
 [SYS_close]   sys_close,
+[SYS_getschedstatus]   sys_getschedstatus,
+[SYS_setprioritysched]   sys_setprioritysched,
+[SYS_setpriority]   sys_setpriority,
+[SYS_setcpuaffinity]   sys_setcpuaffinity,
 };
 
 void

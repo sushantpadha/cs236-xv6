@@ -42,3 +42,7 @@ entry("getpid");
 entry("sbrk");
 entry("pause");
 entry("uptime");
+entry("getschedstatus");
+entry("setprioritysched");
+entry("setpriority");
+entry("setcpuaffinity");
