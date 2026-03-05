@@ -8,7 +8,10 @@
 
 struct cpu cpus[NCPU];
 
-struct proc proc[NPROC];
+struct proc _proc[NPROC];
+// struct proc proc[NPROC];
+// struct proc *proc = procs;
+struct proc *proc = _proc;
 
 struct proc *initproc;
 

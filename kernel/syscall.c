@@ -101,6 +101,11 @@ extern uint64 sys_unlink(void);
 extern uint64 sys_link(void);
 extern uint64 sys_mkdir(void);
 extern uint64 sys_close(void);
+extern uint64 sys_knockknock(void);
+extern uint64 sys_getProcessStates(void);
+extern uint64 sys_areYouThere(void);
+extern uint64 sys_xtrace_start(void);
+extern uint64 sys_xtrace_end(void);
 
 // An array mapping syscall numbers from syscall.h
 // to the function that handles the system call.
@@ -126,6 +131,14 @@ static uint64 (*syscalls[])(void) = {
 [SYS_link]    sys_link,
 [SYS_mkdir]   sys_mkdir,
 [SYS_close]   sys_close,
+<<<<<<< Updated upstream
+[SYS_knockknock] sys_knockknock,
+[SYS_getProcessStates] sys_getProcessStates,
+[SYS_areYouThere] sys_areYouThere,
+=======
+[SYS_xtrace_start]  sys_xtrace_start,
+[SYS_xtrace_end]  sys_xtrace_end,
+>>>>>>> Stashed changes
 };
 
 void

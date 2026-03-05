@@ -8,6 +8,18 @@
 #include "vm.h"
 
 uint64
+sys_xtrace_start(void)
+{
+    return kxtrace_start();
+}
+
+uint64
+sys_xtrace_end(void)
+{
+    return kxtrace_end();
+}
+
+uint64
 sys_exit(void)
 {
   int n;
@@ -25,7 +37,10 @@ sys_getpid(void)
 uint64
 sys_fork(void)
 {
-  return kfork();
+  // TASK 2
+  int p = kfork();
+  printf("fork: created child with pid: %d\n", p);
+  return p;
 }
 
 uint64

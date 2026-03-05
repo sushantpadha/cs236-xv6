@@ -20,3 +20,8 @@
 #define SYS_link   19
 #define SYS_mkdir  20
 #define SYS_close  21
+#define SYS_knockknock 42
+#define SYS_getProcessStates 67
+#define SYS_areYouThere 49
+#define SYS_xtrace_start 69
+#define SYS_xtrace_end 70

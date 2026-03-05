@@ -42,3 +42,8 @@ entry("getpid");
 entry("sbrk");
 entry("pause");
 entry("uptime");
+entry("knockknock");
+entry("getProcessStates");
+entry("areYouThere");
+entry("xtrace_start");
+entry("xtrace_end");
