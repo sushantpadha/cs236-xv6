@@ -124,6 +124,7 @@ allocproc(void)
 found:
   p->pid = allocpid();
   p->state = USED;
+  // WPTHREAD
 
   // Allocate a trapframe page.
   if((p->trapframe = (struct trapframe *)kalloc()) == 0){
@@ -158,8 +159,13 @@ freeproc(struct proc *p)
   if(p->trapframe)
     kfree((void*)p->trapframe);
   p->trapframe = 0;
-  if(p->pagetable)
-    proc_freepagetable(p->pagetable, p->sz);
+  if(p->pagetable) {
+    if (p->pid == p->tgid) {
+      proc_freepagetable(p->pagetable, p->sz, (int) (p - proc));
+    } else {
+      uvmunmap(p->pagetable, TRAPFRAME((int) (p - proc)), 1, 0);
+    }
+  }
   p->pagetable = 0;
   p->sz = 0;
   p->pid = 0;
@@ -193,9 +199,9 @@ proc_pagetable(struct proc *p)
     return 0;
   }
 
-  // map the trapframe page just below the trampoline page, for
+  // map the trapframe page below the trampoline page, for
   // trampoline.S.
-  if(mappages(pagetable, TRAPFRAME, PGSIZE,
+  if(mappages(pagetable, TRAPFRAME((int) (p - proc)), PGSIZE,
               (uint64)(p->trapframe), PTE_R | PTE_W) < 0){
     uvmunmap(pagetable, TRAMPOLINE, 1, 0);
     uvmfree(pagetable, 0);
@@ -208,10 +214,10 @@ proc_pagetable(struct proc *p)
 // Free a process's page table, and free the
 // physical memory it refers to.
 void
-proc_freepagetable(pagetable_t pagetable, uint64 sz)
+proc_freepagetable(pagetable_t pagetable, uint64 sz, int idx)
 {
   uvmunmap(pagetable, TRAMPOLINE, 1, 0);
-  uvmunmap(pagetable, TRAPFRAME, 1, 0);
+  uvmunmap(pagetable, TRAPFRAME(idx), 1, 0);
   uvmfree(pagetable, sz);
 }
 
@@ -241,7 +247,7 @@ growproc(int n)
 
   sz = p->sz;
   if(n > 0){
-    if(sz + n > TRAPFRAME) {
+    if(sz + n > TRAPFRAME(NPROC)) {
       return -1;
     }
     if((sz = uvmalloc(p->pagetable, sz, sz + n, PTE_W)) == 0) {
@@ -250,6 +256,7 @@ growproc(int n)
   } else if(n < 0){
     sz = uvmdealloc(p->pagetable, sz, sz + n);
   }
+  // WPTHREAD
   p->sz = sz;
   return 0;
 }
@@ -262,6 +269,9 @@ kfork(void)
   int i, pid;
   struct proc *np;
   struct proc *p = myproc();
+
+  // If not main thread, cannot fork
+  // WPTHREAD
 
   // Allocate process.
   if((np = allocproc()) == 0){
@@ -314,6 +324,7 @@ reparent(struct proc *p)
 
   for(pp = proc; pp < &proc[NPROC]; pp++){
     if(pp->parent == p){
+      // WPTHREAD
       pp->parent = initproc;
       wakeup(initproc);
     }
@@ -383,6 +394,8 @@ kwait(uint64 addr)
       if(pp->parent == p){
         // make sure the child isn't still in exit() or swtch().
         acquire(&pp->lock);
+
+        // WPTHREAD
 
         havekids = 1;
         if(pp->state == ZOMBIE){
@@ -532,6 +545,7 @@ forkret(void)
 
   // return to user space, mimicing usertrap()'s return.
   prepare_return();
+  // WPTHREAD
   uint64 satp = MAKE_SATP(p->pagetable);
   uint64 trampoline_userret = TRAMPOLINE + (userret - trampoline);
   ((void (*)(uint64))trampoline_userret)(satp);
@@ -687,4 +701,18 @@ procdump(void)
     printf("%d %s %s", p->pid, state, p->name);
     printf("\n");
   }
+}
+
+int
+clone(uint64 fn, uint64 arg, uint64 stack)
+{
+  // WPTHREAD
+  return -1;
+}
+
+int
+join(void)
+{
+  // WPTHREAD
+  return -1;
 }

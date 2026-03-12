@@ -84,7 +84,7 @@ int             kfork(void);
 int             growproc(int);
 void            proc_mapstacks(pagetable_t);
 pagetable_t     proc_pagetable(struct proc *);
-void            proc_freepagetable(pagetable_t, uint64);
+void            proc_freepagetable(pagetable_t, uint64, int);
 int             kkill(int);
 int             killed(struct proc*);
 void            setkilled(struct proc*);
@@ -101,6 +101,8 @@ void            yield(void);
 int             either_copyout(int user_dst, uint64 dst, void *src, uint64 len);
 int             either_copyin(void *dst, int user_src, uint64 src, uint64 len);
 void            procdump(void);
+int             clone(uint64 fn, uint64 arg, uint64 stack);
+int             join(void);
 
 // swtch.S
 void            swtch(struct context*, struct context*);

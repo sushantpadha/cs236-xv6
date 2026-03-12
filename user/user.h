@@ -24,6 +24,8 @@ int getpid(void);
 char* sys_sbrk(int,int);
 int pause(int);
 int uptime(void);
+int clone(void(*fn)(int *), int *arg, void *stack);
+int join(void);
 
 // ulib.c
 int stat(const char*, struct stat*);
@@ -39,6 +41,7 @@ int memcmp(const void *, const void *, uint);
 void *memcpy(void *, const void *, uint);
 char* sbrk(int);
 char* sbrklazy(int);
+int create_thread(void(*fn)(int *), int *arg);
 
 // printf.c
 void fprintf(int, const char*, ...) __attribute__ ((format (printf, 2, 3)));

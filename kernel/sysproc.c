@@ -57,9 +57,10 @@ sys_sbrk(void)
     // memory, vmfault() will allocate it.
     if(addr + n < addr)
       return -1;
-    if(addr + n > TRAPFRAME)
+    if(addr + n > TRAPFRAME(NPROC))
       return -1;
     myproc()->sz += n;
+    // WPTHREAD
   }
   return addr;
 }
@@ -106,4 +107,24 @@ sys_uptime(void)
   xticks = ticks;
   release(&tickslock);
   return xticks;
+}
+
+uint64
+sys_clone(void)
+{
+  uint64 fn;
+  uint64 arg;
+  uint64 stack;
+
+  argaddr(0, &fn);
+  argaddr(1, &arg);
+  argaddr(2, &stack);
+
+  return clone(fn, arg, stack);
+}
+
+uint64
+sys_join(void)
+{
+  return join();
 }

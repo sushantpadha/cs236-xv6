@@ -3,6 +3,7 @@
 #include "kernel/fcntl.h"
 #include "kernel/riscv.h"
 #include "kernel/vm.h"
+#include "kernel/param.h"
 #include "user/user.h"
 
 //
@@ -159,3 +160,11 @@ sbrklazy(int n) {
   return sys_sbrk(n, SBRK_LAZY);
 }
 
+int
+create_thread(void(*fn)(int *), int *arg)
+{
+  uint64 sz = USERSTACK * PGSIZE;
+  void *stack = sbrk(sz) + sz;
+  stack -= (uint64)stack % 16;
+  return clone(fn, arg, stack);
+}

@@ -7,6 +7,8 @@
 #include "defs.h"
 #include "elf.h"
 
+extern struct proc proc[NPROC];
+
 static int loadseg(pde_t *, uint64, struct inode *, uint, uint);
 
 // map ELF permissions to PTE permission bits.
@@ -34,6 +36,10 @@ kexec(char *path, char **argv)
   struct proghdr ph;
   pagetable_t pagetable = 0, oldpagetable;
   struct proc *p = myproc();
+
+  // If threads being used, cannot do exec()
+  if (p->pid != p->tgid || p->thread_count > 1)
+    return -1;
 
   begin_op();
 
@@ -133,13 +139,13 @@ kexec(char *path, char **argv)
   p->sz = sz;
   p->trapframe->epc = elf.entry;  // initial program counter = ulib.c:start()
   p->trapframe->sp = sp; // initial stack pointer
-  proc_freepagetable(oldpagetable, oldsz);
+  proc_freepagetable(oldpagetable, oldsz, (int) (p - proc));
 
   return argc; // this ends up in a0, the first argument to main(argc, argv)
 
  bad:
   if(pagetable)
-    proc_freepagetable(pagetable, sz);
+    proc_freepagetable(pagetable, sz, (int) (p - proc));
   if(ip){
     iunlockput(ip);
     end_op();
