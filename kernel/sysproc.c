@@ -7,6 +7,9 @@
 #include "proc.h"
 #include "vm.h"
 
+// ! task 1
+extern struct proc proc[NPROC];
+
 uint64
 sys_exit(void)
 {
@@ -59,8 +62,21 @@ sys_sbrk(void)
       return -1;
     if(addr + n > TRAPFRAME(NPROC))
       return -1;
-    myproc()->sz += n;
-    // WPTHREAD
+    // WP THREAD
+    
+    // ! task 1 set size for all threads
+    struct proc *p;
+      
+    acquire(&myproc()->lock);
+    int target = myproc()->tgid;
+    release(&myproc()->lock);
+
+    for(p = proc; p < &proc[NPROC]; p++) {
+        acquire(&p->lock);
+        if(p->tgid == target)
+            p->sz += n;
+        release(&p->lock);
+    }
   }
   return addr;
 }

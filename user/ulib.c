@@ -164,7 +164,9 @@ int
 create_thread(void(*fn)(int *), int *arg)
 {
   uint64 sz = USERSTACK * PGSIZE;
-  void *stack = sbrk(sz) + sz;
+  char *brk = sbrk(sz);
+  if (brk == 0) return -1; // ! task 1: check if sbrk failed
+  void *stack = brk + sz;
   stack -= (uint64)stack % 16;
   return clone(fn, arg, stack);
 }

@@ -124,7 +124,10 @@ allocproc(void)
 found:
   p->pid = allocpid();
   p->state = USED;
-  // WPTHREAD
+  // ! task 0: 
+  p->tgid = p->pid;
+  p->thread_count = 1;
+  // WP THREAD
 
   // Allocate a trapframe page.
   if((p->trapframe = (struct trapframe *)kalloc()) == 0){
@@ -256,8 +259,21 @@ growproc(int n)
   } else if(n < 0){
     sz = uvmdealloc(p->pagetable, sz, sz + n);
   }
-  // WPTHREAD
-  p->sz = sz;
+  // WP THREAD
+  // ! task 1 growproc for all threads 
+  struct proc *pp;
+
+  acquire(&p->lock);
+  int target = p->tgid;
+  release(&p->lock);
+
+  for(pp = proc; pp < &proc[NPROC]; pp++) {
+      acquire(&pp->lock);
+      if(pp->tgid == target)
+          pp->sz = sz;
+      release(&pp->lock);
+  }
+
   return 0;
 }
 
@@ -271,7 +287,10 @@ kfork(void)
   struct proc *p = myproc();
 
   // If not main thread, cannot fork
-  // WPTHREAD
+  // WP THREAD
+  if (p->pid != p->tgid) {
+    return -1;
+  }
 
   // Allocate process.
   if((np = allocproc()) == 0){
@@ -537,15 +556,21 @@ forkret(void)
 
     // We can invoke kexec() now that file system is initialized.
     // Put the return value (argc) of kexec into a0.
+
     p->trapframe->a0 = kexec("/init", (char *[]){ "/init", 0 });
     if (p->trapframe->a0 == -1) {
-      panic("exec");
+      panic("init mein exec");
     }
   }
 
   // return to user space, mimicing usertrap()'s return.
   prepare_return();
-  // WPTHREAD
+  
+  // WP THREAD
+  // ! task 0: write sscratch
+  uint64 mytf = TRAPFRAME((int) (p - proc));
+  asm volatile("csrw sscratch, %0" : : "r" (mytf));
+
   uint64 satp = MAKE_SATP(p->pagetable);
   uint64 trampoline_userret = TRAMPOLINE + (userret - trampoline);
   ((void (*)(uint64))trampoline_userret)(satp);
@@ -703,10 +728,117 @@ procdump(void)
   }
 }
 
+// ! --------------------------------------------------------------------
+// find a process and setup a "(child) thread"
+static struct proc* herobrine(struct proc* par) {
+  struct proc *p;
+
+  for(p = proc; p < &proc[NPROC]; p++) {
+    acquire(&p->lock);
+    if(p->state == UNUSED) {
+      goto found;
+    } else {
+      release(&p->lock);
+    }
+  }
+  return 0;
+
+found:
+  // ! we own p->lock
+  p->pid = allocpid();
+  p->state = USED;
+  // ! task 1 parent
+  p->tgid = par->pid;
+  p->thread_count = 1;
+
+  // Allocate a trapframe page.
+  if((p->trapframe = (struct trapframe *)kalloc()) == 0){
+    freeproc(p);
+    release(&p->lock);
+    return 0;
+  }
+
+  // ! task 1 : copy page table
+  p->pagetable = par->pagetable;
+
+  if(mappages(p->pagetable, TRAPFRAME((int) (p - proc)), PGSIZE,
+              (uint64)(p->trapframe), PTE_R | PTE_W) < 0){
+    freeproc(p);
+    release(&p->lock);
+    return 0;
+  }
+
+  // Set up new context to start executing at forkret,
+  // which returns to user space.
+  memset(&p->context, 0, sizeof(p->context));
+  p->context.ra = (uint64)forkret;
+  p->context.sp = p->kstack + PGSIZE;
+
+  return p;
+}
+
+// ! task 1: my minimal fork
+int steve(uint64 fn, uint64 arg, uint64 stack) {
+  int i, pid;
+  struct proc *np;
+  struct proc *p = myproc();
+
+  // ! task 1: fake allocproc
+  if((np = herobrine(p)) == 0){
+    return -1;
+  }
+
+  np->sz = p->sz;
+
+  // copy saved user registers.
+  *(np->trapframe) = *(p->trapframe);
+
+  // ! task 1 set up epc arg sp
+  np->trapframe->epc = fn;
+  np->trapframe->a0 = arg;
+  np->trapframe->sp = stack;
+
+  // ! below is og fork code
+  // increment reference counts on open file descriptors.
+  for(i = 0; i < NOFILE; i++)
+    if(p->ofile[i])
+      np->ofile[i] = filedup(p->ofile[i]);
+  np->cwd = idup(p->cwd);
+
+  pid = np->pid;
+
+  release(&np->lock);
+
+  acquire(&wait_lock);
+  np->parent = p;
+  release(&wait_lock);
+
+  acquire(&np->lock);
+  np->state = RUNNABLE;
+  release(&np->lock);
+
+  return pid;
+}
+
+
 int
 clone(uint64 fn, uint64 arg, uint64 stack)
 {
-  // WPTHREAD
+  // WP THREAD
+  struct proc *p = myproc();
+  acquire(&p->lock);
+  if (p->pid != p->tgid || fn==0) {
+    release(&p->lock);
+    return -1;
+  }
+  release(&p->lock);
+
+  // ! task 1 steve!
+  int pid = steve(fn, arg, stack);
+  if (pid != -1) {
+    return pid;
+  }
+
   return -1;
 }
 

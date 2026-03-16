@@ -88,7 +88,11 @@ usertrap(void)
 
   prepare_return();
 
-  // WPTHREAD
+  // WP THREAD
+  // ! task 0: write sscratch
+  uint64 mytf = TRAPFRAME((int) (p - proc));
+  asm volatile("csrw sscratch, %0" : : "r" (mytf));
+
   // the user page table to switch to, for trampoline.S
   uint64 satp = MAKE_SATP(p->pagetable);
 
