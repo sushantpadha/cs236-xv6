@@ -471,6 +471,7 @@ loop:
         // before jumping back to us.
         p->state = RUNNING;
         c->proc = p;
+        p->switch_ins[cpuid()]++; // !
         swtch(&c->context, &p->context);
         // ! task 2
         p->switch_outs[cpuid()]++;
@@ -524,7 +525,7 @@ sched(void)
   // ! task 2
   // ! lock is being held ; interrupts are disabled :check:
   swtch(&p->context, &mycpu()->context);
-  p->switch_ins[cpuid()]++;
+//   p->switch_ins[cpuid()]++;
 
   mycpu()->intena = intena;
 }
@@ -553,7 +554,7 @@ forkret(void)
   int pid = p->pid;
 
   // ! task 2: interrupts are disabled by scheduler
-  p->switch_ins[cpuid()]++;
+//   p->switch_ins[cpuid()]++;
 //   printf("[pid %d] in forkret\n", p->pid);
   
   // Still holding p->lock from scheduler.
@@ -569,7 +570,7 @@ forkret(void)
   }
   
   ppid++;
-//   printf("[pid %d] ppid=%d ra=%p kstack=%p\n", pid, ppid, (void*)p->context.ra, (void*)p->context.sp);
+   printf("[pid %d] ppid=%d ra=%p kstack=%p\n", pid, ppid, (void*)p->context.ra, (void*)p->context.sp);
   
   if (first) {
       // File system initialization must be run in the context of a
