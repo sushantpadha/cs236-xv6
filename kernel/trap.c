@@ -81,8 +81,10 @@ usertrap(void)
     kexit(-1);
 
   // give up the CPU if this is a timer interrupt.
-  if(which_dev == 2)
+  if(which_dev == 2) {
+    // printf("[pid %d] yielding in user %d\n", myproc()->pid, (int)myproc()->vruntime);
     yield();
+  }
 
   prepare_return();
 
@@ -152,8 +154,10 @@ kerneltrap()
   }
 
   // give up the CPU if this is a timer interrupt.
-  if(which_dev == 2 && myproc() != 0)
+  if(which_dev == 2 && myproc() != 0) {
+    // printf("[pid %d] yielding in kernel %d\n", myproc()->pid, (int)myproc()->vruntime);
     yield();
+  }
 
   // the yield() may have caused some traps to occur,
   // so restore trap registers for use by kernelvec.S's sepc instruction.

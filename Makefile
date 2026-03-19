@@ -145,6 +145,11 @@ UPROGS=\
 	$U/_logstress\
 	$U/_forphan\
 	$U/_dorphan\
+	$U/_t1\
+	$U/_t2\
+	$U/_t3\
+# 	$U/_t4\
+# 	$U/_t5\
 
 fs.img: mkfs/mkfs README $(UPROGS)
 	mkfs/mkfs fs.img README $(UPROGS)

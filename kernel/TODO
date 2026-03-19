@@ -1,0 +1,7 @@
+# TODO
+
+- implementing a basic version of CFS
+- added vruntime, update and check step in yield, setting of it in kfork and wakeup etc.
+- current problem: need to query min_vruntime but xv6 has barely 2-3 active processes at a time hence the loop always yields 0 (assuming init starts with vruntime=0)
+- need either a better checking, or a better heuristic
+- or there may be a bug in increment logic (its not fully wrong though that for sure, perhaps doesn't work on init properly?)

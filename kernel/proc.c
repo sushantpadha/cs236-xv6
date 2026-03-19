@@ -6,6 +6,20 @@
 #include "proc.h"
 #include "defs.h"
 
+// ! task 1
+#define WEIGHT_BASE 1024
+#define TICK_SIZE 10
+static const uint32 nice_to_weight[40] = {
+/* -20 */ 88761,    71755,  56483,  46273,  36291,
+/* -15 */ 29154,    23254,  18705,  14949,  11916,
+/* -10 */ 9548,     7620,   6100,   4904,   3906,
+/* -5  */ 3121,     2501,   1991,   1586,   1277,
+/*  0  */ 1024,     820,    655,    526,    423,
+/*  5  */ 335,      272,    215,    172,    137,
+/* 10  */ 110,      87,     70,     56,     45, 
+/* 15  */ 36,       29,     23,     18,     15,
+};
+
 struct cpu cpus[NCPU];
 
 struct proc proc[NPROC];
@@ -25,6 +39,22 @@ extern char trampoline[]; // trampoline.S
 // memory model when using p->parent.
 // must be acquired before any p->lock.
 struct spinlock wait_lock;
+
+uint64 min_vruntime(struct proc* self) {
+    uint64 min = 0;   // default: if no candidates, start at 0
+    int found = 0;
+    for (struct proc* p = proc; p < &proc[NPROC]; p++) {
+        if (p == self) continue;
+        acquire(&p->lock);
+        if ((p->state == RUNNABLE || p->state == RUNNING) && (!found || p->vruntime < min)) {
+            min = p->vruntime;
+            found = 1;
+        }
+        release(&p->lock);
+    }
+    printf("> [pid %d] min_vruntime=%d\n", self->pid, (int)min);
+    return min;
+}
 
 // Allocate a page for each process's kernel stack.
 // Map it high in memory, followed by an invalid
@@ -124,6 +154,9 @@ allocproc(void)
 found:
   p->pid = allocpid();
   p->state = USED;
+  p->vruntime = 0;
+  p->nice = 0;
+  p->weight = nice_to_weight[p->nice+20];
 
   // Allocate a trapframe page.
   if((p->trapframe = (struct trapframe *)kalloc()) == 0){
@@ -299,6 +332,7 @@ kfork(void)
   release(&wait_lock);
 
   acquire(&np->lock);
+  np->vruntime = min_vruntime(np);
   np->state = RUNNABLE;
   release(&np->lock);
 
@@ -437,27 +471,28 @@ scheduler(void)
     intr_on();
     intr_off();
 
-    int found = 0;
+    struct proc* chosen = 0;
     for(p = proc; p < &proc[NPROC]; p++) {
       acquire(&p->lock);
-      if(p->state == RUNNABLE) {
-        // Switch to chosen process.  It is the process's job
-        // to release its lock and then reacquire it
-        // before jumping back to us.
-        p->state = RUNNING;
-        c->proc = p;
-        swtch(&c->context, &p->context);
-
-        // Process is done running for now.
-        // It should have changed its p->state before coming back.
-        c->proc = 0;
-        found = 1;
-      }
-      release(&p->lock);
+      if(p->state == RUNNABLE && (chosen==0 || p->vruntime < chosen->vruntime)) {
+          if (chosen != 0) release(&chosen->lock);
+          chosen = p;
+          // printf("> [cpu %d] vruntime=%d\n", cpuid(), (int)p->vruntime);
+        }
+        else {
+            release(&p->lock);
+        }
     }
-    if(found == 0) {
-      // nothing to run; stop running on this core until an interrupt.
-      asm volatile("wfi");
+    // printf("> [cpu %d] chosen=%d\n", cpuid(), chosen?chosen->pid:-1);
+    if (!chosen)
+    asm volatile("wfi");
+    else {
+        // printf("> SCHEDULING [pid %d] vruntime=%d nice=%d\n", chosen->pid, (int)chosen->vruntime, chosen->nice);
+        chosen->state = RUNNING;
+        c->proc = chosen;
+        swtch(&c->context, &chosen->context);
+        c->proc = 0;
+        release(&chosen->lock);
     }
   }
 }
@@ -495,6 +530,8 @@ yield(void)
 {
   struct proc *p = myproc();
   acquire(&p->lock);
+  p->vruntime += (WEIGHT_BASE * TICK_SIZE) / p->weight;
+//   if (p==initproc) printf("> [pid %d] vruntime=%d\n", p->pid, (int)p->vruntime);
   p->state = RUNNABLE;
   sched();
   release(&p->lock);
@@ -579,6 +616,7 @@ wakeup(void *chan)
     if(p != myproc()){
       acquire(&p->lock);
       if(p->state == SLEEPING && p->chan == chan) {
+        p->vruntime = min_vruntime(p);
         p->state = RUNNABLE;
       }
       release(&p->lock);
@@ -687,4 +725,17 @@ procdump(void)
     printf("%d %s %s", p->pid, state, p->name);
     printf("\n");
   }
+}
+
+uint64
+sys_setnice(void) {
+    int nice; argint(0, &nice);
+    if (nice < -20 || nice > 19) return -1;
+    struct proc *p = myproc();
+    acquire(&p->lock);
+    p->nice = nice;
+    p->weight = nice_to_weight[p->nice+20];
+    release(&p->lock);
+    printf("[pid %d] SETTING nice: %d\n", p->pid, p->nice);
+    return 0;
 }
