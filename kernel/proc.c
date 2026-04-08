@@ -688,3 +688,36 @@ procdump(void)
     printf("\n");
   }
 }
+
+// ! task 1
+uint64 sys_futex_wake(void)
+{
+    uint64 addr;
+    argaddr(0, &addr);
+    wakeup((void *)addr);
+    return 0;
+}
+
+struct spinlock wearefutex;
+
+uint64 sys_futex_wait(void)
+{
+    uint64 addr;
+    int val;
+    argaddr(0, &addr); argint(1, &val);
+    
+    char user[4];
+    int actual;
+
+    acquire(&wearefutex);
+    if ( copyin(myproc()->pagetable, &(user[0]), addr, 4) < 0 ) {
+        release(&wearefutex); return 1;
+    }
+    actual = *((int *)(user));
+    if (actual != val) {
+        sleep((void *)addr, &wearefutex); // releases lock, goes to sleep, reacquires when up!
+    }
+    release(&wearefutex);
+
+    return 0;
+}

@@ -5,6 +5,46 @@
 #include "kernel/vm.h"
 #include "user/user.h"
 
+#include "kernel/param.h"
+
+// return 0 if success
+int
+futex(int *uaddr, int ops, int val) {
+    if (val == 0)
+    {
+        if (ops == FUTEX_LOCK) {
+            // spinlock shit
+            while(__sync_lock_test_and_set(uaddr, 1) != 0)
+                ;
+            __sync_synchronize();
+        }
+        else {
+            __sync_synchronize();
+            __sync_lock_release(uaddr);
+        }
+    }
+    else // wake and wait
+    {
+        if (ops== FUTEX_LOCK) {
+            int failure = 0;
+            while (__sync_lock_test_and_set(uaddr, 1) != 0) {
+                failure = futex_wait(uaddr, 0);
+                if (failure) break;
+            }
+            __sync_synchronize();
+            // got lock unless failure; cant get lock sry
+            if (failure) { return 1; }
+        }
+        else
+        {
+            futex_wake(uaddr); // wake first
+            __sync_synchronize();
+            __sync_lock_release(uaddr);
+        }
+    }
+    return 0;
+}
+
 //
 // wrapper so that it's OK if main() does not call exit().
 //

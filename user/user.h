@@ -1,5 +1,8 @@
 #define SBRK_ERROR ((char *)-1)
 
+#define FUTEX_LOCK   66
+#define FUTEX_UNLOCK 67
+
 struct stat;
 
 // system calls
@@ -47,3 +50,5 @@ void printf(const char*, ...) __attribute__ ((format (printf, 1, 2)));
 // umalloc.c
 void* malloc(uint);
 void free(void*);
+int futex_wake(int *uaddr);
+int futex_wait(int* uaddr, int val);
