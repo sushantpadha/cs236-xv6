@@ -44,3 +44,5 @@ entry("pause");
 entry("uptime");
 entry("futex_wake");
 entry("futex_wait");
+entry("clone");
+entry("join");

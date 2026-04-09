@@ -148,6 +148,9 @@ UPROGS=\
 	$U/_p1\
 	$U/_p2\
 	$U/_p3\
+	$U/_p4\
+	$U/_prod-cons\
+	$U/_rw\
 
 fs.img: mkfs/mkfs README $(UPROGS)
 	mkfs/mkfs fs.img README $(UPROGS)

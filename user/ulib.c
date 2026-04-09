@@ -3,9 +3,8 @@
 #include "kernel/fcntl.h"
 #include "kernel/riscv.h"
 #include "kernel/vm.h"
-#include "user/user.h"
-
 #include "kernel/param.h"
+#include "user/user.h"
 
 // return 0 if success
 int
@@ -28,7 +27,7 @@ futex(int *uaddr, int ops, int val) {
         if (ops== FUTEX_LOCK) {
             int failure = 0;
             while (__sync_lock_test_and_set(uaddr, 1) != 0) {
-                failure = futex_wait(uaddr, 0);
+                failure = futex_wait(uaddr, 1);
                 if (failure) break;
             }
             __sync_synchronize();
@@ -37,11 +36,39 @@ futex(int *uaddr, int ops, int val) {
         }
         else
         {
-            futex_wake(uaddr); // wake first
             __sync_synchronize();
             __sync_lock_release(uaddr);
+            futex_wake(uaddr);
         }
     }
+    return 0;
+}
+
+int sem_init(sem_t* s, int val) {
+    s->lock = 0;
+    s->value = val;
+    return 0;
+}
+
+int sem_down(sem_t* s) {
+    while(1) {
+        futex(&s->lock, FUTEX_LOCK, 0);
+        if (s->value > 0) {
+            s->value--;
+            futex(&s->lock, FUTEX_UNLOCK, 0);
+            return 0;
+        }
+        // ! s->lock is the lock, s->value is the cvar
+        futex(&s->lock, FUTEX_UNLOCK, 0);
+        futex_wait(&s->value, 0); // returns immediately if value changed
+    }
+}
+
+int sem_up(sem_t* s) {
+    futex(&s->lock, FUTEX_LOCK, 0);
+    s->value++;
+    futex(&s->lock, FUTEX_UNLOCK, 0);
+    futex_wake(&s->value);
     return 0;
 }
 
@@ -199,3 +226,11 @@ sbrklazy(int n) {
   return sys_sbrk(n, SBRK_LAZY);
 }
 
+int
+create_thread(void(*fn)(int *), int *arg)
+{
+  uint64 sz = USERSTACK * PGSIZE;
+  void *stack = sbrk(sz) + sz;
+  stack -= (uint64)stack % 16;
+  return clone(fn, arg, stack);
+}

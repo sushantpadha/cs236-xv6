@@ -15,15 +15,32 @@ sem_t mutex;
 sem_t empty;
 sem_t full;
 
+// ! i hate ugly printing
+sem_t ew;
+
 
 // TODO
 void produce(int item) {
     // puts item into buffer
+    sem_down(&empty);
+    sem_down(&mutex);
+    buffer[in] = item;
+    in = (in + 1) % NBUF;
+    sem_up(&mutex);
+    sem_up(&full);
 }
 
 int consume() {
     // removes item from buffer
     // and return it
+    int val;
+    sem_down(&full);
+    sem_down(&mutex);
+    val = buffer[out];
+    out = (out + 1) % NBUF;
+    sem_up(&mutex);
+    sem_up(&empty);
+    return val;
 }
 
 int print_lock = 0;
@@ -34,9 +51,11 @@ void producer(int *arg)
     for (int i = 0; i < n_produce; i++) {
 
         /* TODO:
-         * produce(tid * 10 + i);
-         * printf("P[%d]: produced %d\n", tid, tid * 10 + i);
-         */
+        */
+       produce(tid * 10 + i);
+       sem_down(&ew);
+        printf("P[%d]: produced %d\n", tid, tid * 10 + i);
+        sem_up(&ew);
     }
 
     exit(0);
@@ -48,9 +67,11 @@ void consumer(int *arg)
     for (int i = 0; i < n_consume; i++) {
 
         /* TODO:
-         * int consumed = consume()
-         * printf("C[%d]: consumed %d\n", tid, consumed);
-         */
+        */
+       int consumed = consume();
+       sem_down(&ew);
+        printf("C[%d]: consumed %d\n", tid, consumed);
+        sem_up(&ew);
     }
 
     exit(0);
@@ -72,9 +93,12 @@ int main(int argc, char *argv[])
     // TODO
     /* initialize semaphores */
     mutex.lock = empty.lock = full.lock = 0;
-    sem_init(&mutex, __);
-    sem_init(&empty, __);
-    sem_init(&full, __);
+    sem_init(&mutex, 1);
+    sem_init(&empty, NBUF);
+    sem_init(&full, 0);
+
+    // !
+    sem_init(&ew, 1);
 
     if (mode == 0) {
         int p = 0, c = 0;

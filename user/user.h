@@ -1,5 +1,4 @@
 #define SBRK_ERROR ((char *)-1)
-
 #define FUTEX_LOCK   66
 #define FUTEX_UNLOCK 67
 
@@ -27,6 +26,8 @@ int getpid(void);
 char* sys_sbrk(int,int);
 int pause(int);
 int uptime(void);
+int clone(void(*fn)(int *), int *arg, void *stack);
+int join(void);
 
 // ulib.c
 int stat(const char*, struct stat*);
@@ -42,6 +43,7 @@ int memcmp(const void *, const void *, uint);
 void *memcpy(void *, const void *, uint);
 char* sbrk(int);
 char* sbrklazy(int);
+int create_thread(void(*fn)(int *), int *arg);
 
 // printf.c
 void fprintf(int, const char*, ...) __attribute__ ((format (printf, 2, 3)));
@@ -50,5 +52,11 @@ void printf(const char*, ...) __attribute__ ((format (printf, 1, 2)));
 // umalloc.c
 void* malloc(uint);
 void free(void*);
+
 int futex_wake(int *uaddr);
 int futex_wait(int* uaddr, int val);
+int futex(int *uaddr, int ops, int val);
+
+int sem_init(sem_t* s, int val);
+int sem_down(sem_t* s);
+int sem_up(sem_t* s);

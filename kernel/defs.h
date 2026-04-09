@@ -84,7 +84,7 @@ int             kfork(void);
 int             growproc(int);
 void            proc_mapstacks(pagetable_t);
 pagetable_t     proc_pagetable(struct proc *);
-void            proc_freepagetable(pagetable_t, uint64);
+void            proc_freepagetable(pagetable_t, uint64, int);
 int             kkill(int);
 int             killed(struct proc*);
 void            setkilled(struct proc*);
@@ -183,3 +183,8 @@ void            virtio_disk_intr(void);
 
 // number of elements in fixed-size array
 #define NELEM(x) (sizeof(x)/sizeof((x)[0]))
+
+
+void update_sz(int tgid, uint64 sz);
+int clone(uint64 fn, uint64 arg, uint64 stack);
+int join(void);

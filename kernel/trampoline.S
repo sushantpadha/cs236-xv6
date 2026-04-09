@@ -1,3 +1,4 @@
+        # WPTHREAD
         #
         # low-level code to handle traps from user space into
         # the kernel, and returns from kernel to user.
@@ -27,14 +28,9 @@ uservec:
         # user page table.
         #
 
-        # save user a0 in sscratch so
+        # swap user a0 with sscratch so
         # a0 can be used to get at TRAPFRAME.
-        csrw sscratch, a0
-
-        # each process has a separate p->trapframe memory area,
-        # but it's mapped to the same virtual address
-        # (TRAPFRAME) in every process's user page table.
-        li a0, TRAPFRAME
+        csrrw a0, sscratch, a0
         
         # save the user registers in TRAPFRAME
         sd ra, 40(a0)
@@ -107,7 +103,7 @@ userret:
         csrw satp, a0
         sfence.vma zero, zero
 
-        li a0, TRAPFRAME
+        csrr a0, sscratch
 
         # restore all but a0 from TRAPFRAME
         ld ra, 40(a0)

@@ -13,6 +13,7 @@ int shared_data = 0;
 /* synchronization variables */
 sem_t mutex;        // protects read_count
 sem_t rw_mutex;     // controls access to shared resource
+sem_t ew;
 
 int read_count = 0;
 
@@ -23,14 +24,29 @@ int print_lock = 0;
 // acquire reader-lock before accessing shared_data
 void read_shared_data(int tid) {
     // need print lock here
-    // printf("R[%d]: read %d\n", tid, val);
+    sem_down(&mutex);
+    read_count++;
+    if (read_count == 1) sem_down(&rw_mutex);
+    sem_up(&mutex);
+
+    sem_down(&ew);
+    printf("R[%d]: read %d\n", tid, shared_data);
+    sem_up(&ew);
+    
+    sem_down(&mutex);
+    if (read_count == 1) sem_up(&rw_mutex);
+    read_count--;
+    sem_up(&mutex);
 }
 
 // TODO: increments shared_data and prints the new value
 // acquire writer-lock before accessing shared_data
 void write_shared_data() {
     // No need for print lock here... why?
-    // printf("W: wrote %d\n", val);
+    sem_down(&rw_mutex);
+    shared_data++;
+    printf("W: wrote %d\n", shared_data);
+    sem_up(&rw_mutex);
 }
 
 
@@ -58,8 +74,9 @@ int main(int argc, char *argv[]) {
 
     /* TODO: init semaphores */
     mutex.lock = rw_mutex.lock = 0;
-    // sem_init(&mutex, __);
-    // sem_init(&rw_mutex, __);
+    sem_init(&mutex, 1);
+    sem_init(&rw_mutex, 1);
+    sem_init(&ew, 1);
 
     int r0 = 0, r1 = 1, r2 = 2;
     int w0 = 0;
