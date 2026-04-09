@@ -818,9 +818,11 @@ uint64 sys_futex_wake(void)
 {
     uint64 addr;
     argaddr(0, &addr);
+    
     acquire(&ftxlock);
     wakeup((void *)addr);
     release(&ftxlock);
+    
     return 0;
 }
 
