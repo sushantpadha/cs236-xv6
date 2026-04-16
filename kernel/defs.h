@@ -142,6 +142,7 @@ void            trapinit(void);
 void            trapinithart(void);
 extern struct spinlock tickslock;
 void            prepare_return(void);
+void            trapdump(void);
 
 // uart.c
 void            uartinit(void);
@@ -183,3 +184,16 @@ void            virtio_disk_intr(void);
 
 // number of elements in fixed-size array
 #define NELEM(x) (sizeof(x)/sizeof((x)[0]))
+
+// pci.c
+void            pci_init();
+
+// e1000.c
+void            e1000_init(uint32 *);
+void            e1000_intr(void);
+int             e1000_transmit(char *, int);
+void            e1000_status(void);
+
+// net.c
+void            netinit(void);
+void            net_rx(char *buf, int len);

@@ -14,6 +14,16 @@ extern char trampoline[], uservec[];
 // in kernelvec.S, calls kerneltrap().
 void kernelvec();
 
+//
+// For TASK 2
+//
+static struct trapstat {
+  uint64 clock_trap;
+  uint64 uart_trap;
+  uint64 virtio_disk_trap;
+  uint64 e1000_trap;
+} trap_stat;
+
 extern int devintr();
 
 void
@@ -193,10 +203,18 @@ devintr()
     // irq indicates which device interrupted.
     int irq = plic_claim();
 
+    //
+    // TASK 2
+    // Your code here.
+    //
+    // update trap_stat with the appropriate trap type.
+    //
     if(irq == UART0_IRQ){
       uartintr();
     } else if(irq == VIRTIO0_IRQ){
       virtio_disk_intr();
+    } else if(irq == E1000_IRQ){
+      e1000_intr();
     } else if(irq){
       printf("unexpected interrupt irq=%d\n", irq);
     }
@@ -217,3 +235,14 @@ devintr()
   }
 }
 
+//
+// For TASK 2
+//
+void
+trapdump(void)
+{
+  printf("\n");
+  printf("c\tu\tv\tn\n");
+  printf("%ld\t%ld\t%ld\t%ld", trap_stat.clock_trap, trap_stat.uart_trap, trap_stat.virtio_disk_trap, trap_stat.e1000_trap);
+  printf("\n");
+}

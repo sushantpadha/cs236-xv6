@@ -42,3 +42,7 @@ entry("getpid");
 entry("sbrk");
 entry("pause");
 entry("uptime");
+entry("bind");
+entry("unbind");
+entry("send");
+entry("recv");

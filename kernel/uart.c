@@ -154,6 +154,16 @@ uartintr(void)
   // read and process incoming characters, if any.
   while(1){
     int c = uartgetc();
+    //
+    // TASK 1
+    // Your code here.
+    //
+    // intercept "!" and send "echo Hello World " to the console
+    // instead of the "!" character.
+    //
+    
+
+
     if(c == -1)
       break;
     consoleintr(c);

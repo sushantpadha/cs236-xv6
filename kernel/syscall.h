@@ -20,3 +20,7 @@
 #define SYS_link   19
 #define SYS_mkdir  20
 #define SYS_close  21
+#define SYS_bind   29
+#define SYS_unbind 30
+#define SYS_send   31
+#define SYS_recv   32

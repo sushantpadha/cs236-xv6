@@ -161,6 +161,26 @@ consoleintr(int c)
       consputc(BACKSPACE);
     }
     break;
+    //
+    // TASK 2
+    // Your code here.
+    //
+    // add a console shortcut to invoke trapdump() to 
+    // print out the interrupt counts for each device.
+    //
+
+
+
+    //
+    // TASK 3
+    // Your code here.
+    //
+    // add a console shortcut to invoke e1000_status() to 
+    // print out the e1000 device status.
+    //
+
+
+
   default:
     if(c != 0 && cons.e-cons.r < INPUT_BUF_SIZE){
       c = (c == '\r') ? '\n' : c;

@@ -28,6 +28,8 @@ main()
     iinit();         // inode table
     fileinit();      // file table
     virtio_disk_init(); // emulated hard disk
+    pci_init();      // initialize PCI devices (e1000 network card)
+    netinit();       // initialize network
     userinit();      // first user process
     __sync_synchronize();
     started = 1;
