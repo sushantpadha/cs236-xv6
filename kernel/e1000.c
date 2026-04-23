@@ -144,7 +144,34 @@ e1000_transmit(char *buf, int len)
   // return -1 on failure (e.g., there is no descriptor available)
   // so that the caller knows to free buf.
   //
-  
+  acquire(&e1000_lock);
+  printf("hi\n");
+  uint32 tail = CURR_TX_IDX;
+  if (!TX_DONE(tx_ring, tail)) {
+    // ring full
+    release(&e1000_lock);
+    return -1;
+  }
+  uint64 add = tx_ring[tail].addr;
+  if (add != 0) kfree((void*)add);
+
+  uint64 pa = (uint64)kalloc();
+  if (pa == 0) {
+    release(&e1000_lock);
+    return -1;
+  }
+  memset((void*)pa, 0, PGSIZE);
+  for (int i = 0; i < len; i++)
+    ((char*)pa)[i] = buf[i];
+
+  tx_ring[tail].addr    = (uint64)pa;
+  tx_ring[tail].length  = len;
+  tx_ring[tail].cmd     = TX_CMD_FLAGS;
+  tx_ring[tail].status  = TX_SEND;
+
+  CURR_TX_IDX = NEXT_TX_IDX(tail, TX_RING_SIZE);
+  release(&e1000_lock);
+//   printf("e1000_transmit: %d\n", len);
   return 0;
 }
 
@@ -159,18 +186,29 @@ e1000_recv(void)
   // Create and deliver a buf for each packet (using net_rx()).
   //
   int idx;
-  //
-  // add more code here
-  //
+  char* buf; int len; uint64 pa;
 
+//   acquire(&e1000_lock);
   idx = CURR_RX_IDX;
   idx = NEXT_RX_IDX(idx, RX_RING_SIZE);
   while (RX_AVAILABLE(rx_ring, idx)) {
-    //
-    // add more code here
-    //
+    buf = (char*)rx_ring[idx].addr;
+    len = rx_ring[idx].length;
+    
+    if ((pa = (uint64)kalloc()) == 0) panic("e1000_recv: kalloc");
+    rx_ring[idx].addr = pa;
+    rx_ring[idx].status = RX_CLEAR;
+    rx_ring[idx].length = 0;
+    
+    CURR_RX_IDX = idx;
+    idx = NEXT_RX_IDX(idx, RX_RING_SIZE);
+    
+    net_rx(buf, len);
+    
+    printf("e1000_recv: %d\n", len);
   }
-
+  
+//   release(&e1000_lock);
 }
 
 void
@@ -200,8 +238,7 @@ e1000_status(void)
   // duplex mode of the e1000.
   //
   // print syntax
-  // printf("\nLink %s, Speed %dMbps, %s duplex\n", ..)
-
-
+  uint32 st = regs[E1000_STATUS];
+  printf("\nLink %s, Speed %dMbps, %s duplex\n", upstatus(st), speed(st), duplex(st));
 
 }

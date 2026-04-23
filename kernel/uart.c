@@ -161,7 +161,13 @@ uartintr(void)
     // intercept "!" and send "echo Hello World " to the console
     // instead of the "!" character.
     //
-    
+    if (c == (int)'!') {
+        static const char msg[18] = "echo Hello World\n";
+        for(int i = 0; i < 18; i++) {
+            consoleintr((int)msg[i]);
+        }
+        continue;
+    }
 
 
     if(c == -1)

@@ -211,10 +211,13 @@ devintr()
     //
     if(irq == UART0_IRQ){
       uartintr();
+      trap_stat.uart_trap++;
     } else if(irq == VIRTIO0_IRQ){
       virtio_disk_intr();
+      trap_stat.virtio_disk_trap++;
     } else if(irq == E1000_IRQ){
       e1000_intr();
+      trap_stat.e1000_trap++;
     } else if(irq){
       printf("unexpected interrupt irq=%d\n", irq);
     }
@@ -229,6 +232,7 @@ devintr()
   } else if(scause == 0x8000000000000005L){
     // timer interrupt.
     clockintr();
+    trap_stat.clock_trap++;
     return 2;
   } else {
     return 0;

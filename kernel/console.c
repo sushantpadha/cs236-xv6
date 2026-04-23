@@ -169,6 +169,9 @@ consoleintr(int c)
     // print out the interrupt counts for each device.
     //
 
+  case C('I'):
+    trapdump();
+    break;
 
 
     //
@@ -179,6 +182,9 @@ consoleintr(int c)
     // print out the e1000 device status.
     //
 
+  case C('N'):
+    e1000_status();
+    break;
 
 
   default:

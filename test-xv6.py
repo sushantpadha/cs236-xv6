@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-
+####
 #
 # python script that tests xv6 without having to boot it and type to its shell
 #
