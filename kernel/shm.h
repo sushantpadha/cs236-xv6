@@ -7,6 +7,7 @@ struct shmseg {
     int valid;
     int refcnt;
     uint64 kva;
+    struct spinlock lk;
 };
 
 static struct shmseg shm;

@@ -14,75 +14,92 @@ sys_shm_init(void)
 {
     uint64 p = (uint64)kalloc();
     if (p==0) return -1;
-    shm.kva = p;
-
     memset((void*)p, 0, PGSIZE); // zero out
 
-    if (shm.valid == 1 || shm.refcnt > 0) return -1;
+    acquire(&shm.lk);
 
+    if (shm.valid == 1) {
+        release(&shm.lk);
+        kfree((void*)p);
+        return -1;
+    }
+    shm.kva = p;
     shm.refcnt = 0;
     shm.valid = 1;
+
+    release(&shm.lk);
+
     return 0;
 }
 
 uint64
 sys_shm_attach(void)
 {
-    if(shm.refcnt == -1 || shm.valid == 0) return -1;
-    acquire(&myproc()->lock);
-    int sh = myproc()->shared;
-    release(&myproc()->lock);
+    struct proc* p = myproc();
 
-    if(sh != 0) return -1;
-    
-    if ( mappages(myproc()->pagetable, SHMEM, PGSIZE, (uint64)shm.kva, PTE_R | PTE_W | PTE_U) < 0 )
+    acquire(&shm.lk);
+    if(shm.valid == 0 || p->shared != 0) {
+        release(&shm.lk);
         return -1;
-    else {
-        shm.refcnt++;
-        acquire(&myproc()->lock);
-        myproc()->shared = 1;
-        release(&myproc()->lock);
-        return SHMEM;
+    }
+    
+    if ( mappages(myproc()->pagetable, SHMEM, PGSIZE, (uint64)shm.kva, PTE_R | PTE_W | PTE_U) < 0 ) {
+        release(&shm.lk);
+        return -1;
     }
 
-    return -1;
+    shm.refcnt++;
+    p->shared = 1; // dont need p->lock here coz shm.lk serializes access to this and scheduler, other procs etc dont view this
+    release(&shm.lk);
+    return SHMEM;
 }
 
 uint64
 sys_shm_detach(void)
 {
-    if(shm.refcnt == -1 || shm.valid == 0) return -1;
+    struct proc* p = myproc();
 
-    acquire(&myproc()->lock);
-    int sh = myproc()->shared;
-    release(&myproc()->lock);
-
-    if (sh == 0) return -1;
-
-    acquire(&myproc()->lock);
-    myproc()->shared = 0;
-    release(&myproc()->lock);
-    
-    uvmunmap(myproc()->pagetable, SHMEM, 1, 0);
+    acquire(&shm.lk);
+    if (shm.refcnt <= 0 || shm.valid == 0 || p->shared == 0) {
+        release(&shm.lk);
+        return -1;        
+    }
+    uvmunmap(p->pagetable, SHMEM, 1, 0);
+    p->shared = 0;
     shm.refcnt--;
+    release(&shm.lk);
     return 0;
 }
 
 uint64
 sys_shm_destroy(void)
 {
-    if(shm.refcnt != 0 || shm.valid == 0) return -1;
-    // refcnt == 0 && valid == 1
-    shm.valid = 0;
-    shm.refcnt = -1;
-    kfree((void*)shm.kva);
+    acquire(&shm.lk);
+
+    if (shm.valid == 0 || shm.refcnt != 0) {
+        release(&shm.lk);
+        return -1;
+    }
+
+    uint64 kva  = shm.kva;
+    shm.valid   = 0;
+    shm.refcnt  = -1;
+    shm.kva     = 0;
+
+    release(&shm.lk);
+
+    // kfree after releasing the lock: no need to hold it during page free.
+    kfree((void*)kva);
     return 0;
 }
 
 uint64
 sys_shm_refcnt(void)
 {
-    return shm.refcnt;
+    acquire(&shm.lk);
+    int r = shm.refcnt;
+    release(&shm.lk);
+    return r;
 }
 
 ////////////////////////////////////

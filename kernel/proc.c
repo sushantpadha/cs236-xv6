@@ -717,7 +717,7 @@ kgetppid(struct proc* p)
 
 // Create a new process, copying the parent.
 // Sets up child kernel stack to return as if from fork() system call.
-// Uses custom parent pid
+// !task 3: Uses custom parent pid
 int
 pfork(int pp)
 {
@@ -805,8 +805,7 @@ sys_tfork2(void)
     for(int i = 0; i < n; ++i) {
         int pid = pfork(prev);
 
-        if (pid < 0) return -1;
-        if (pid == 0) return 0;
+        if (pid < 0) goto bad;
         
         pids[i] = pid;
         prev = pid;
@@ -816,7 +815,18 @@ sys_tfork2(void)
     // - walk over all pages starting at dstva until you write the whole thing
     // - in each step, do walkaddr, check for V (via walk) and W (manually)
     int success = copyout(pgtbl, __pids, (char*)pids, sizeof(int) * n);
-    if (success < 0) return -1;
+    if (success < 0) goto bad;
+
+    return n;
+
+bad:
+    // ! clean up the mess we made
+    for(int i = 0; i < n; ++i) {
+        int pid = pids[i];
+        acquire(&proc[pid].lock);
+        proc[pid].state = UNUSED;
+        release(&proc[pid].lock);
+    }
 
     return n;
 }
