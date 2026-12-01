@@ -125,6 +125,7 @@ prepare_return(void)
   x &= ~SSTATUS_SPP; // clear SPP to 0 for user mode
   x |= SSTATUS_SPIE; // enable interrupts in user mode
   w_sstatus(x);
+  w_sscratch(TRAPFRAME((int) (p-proc)));
 
   // set S Exception Program Counter to the saved user pc.
   w_sepc(p->trapframe->epc);
