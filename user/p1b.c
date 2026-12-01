@@ -19,7 +19,7 @@ int main() {
   char buf[10];
   read(fd, buf, 10);
 
-  pause(2); // so both parent, child have opened it by this
+  pause(3); // so both parent, child have opened it by this
   fstrace(fd, -1);
 
   close(fd);

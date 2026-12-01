@@ -9,6 +9,8 @@ struct sleeplock;
 struct stat;
 struct superblock;
 
+int kchmod(char *, uint, int);
+
 // bio.c
 void            binit(void);
 struct buf*     bread(uint, uint);
@@ -33,6 +35,9 @@ void            fileinit(void);
 int             fileread(struct file*, uint64, int n);
 int             filestat(struct file*, uint64 addr);
 int             filewrite(struct file*, uint64, int n);
+// ! task 1
+uint get_block_addr(struct inode *ip, uint bn, int* cache);
+int in_cache(uint dev, uint bno);
 
 // fs.c
 void            fsinit(int);

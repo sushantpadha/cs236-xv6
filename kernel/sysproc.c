@@ -7,6 +7,44 @@
 #include "proc.h"
 #include "vm.h"
 
+extern int SUDO_MODE;
+uint64 sys_sudo(void)
+{
+    SUDO_MODE = 1;
+    printf("entered sudo mode (SUDO_MODE=%d)\n", SUDO_MODE);
+    return 0;
+}
+uint64 sys_unsudo(void)
+{
+    SUDO_MODE = 0;
+    printf("left sudo mode (SUDO_MODE=%d)\n", SUDO_MODE);
+    return 0;
+}
+uint64 sys_get_sudo_level(void)
+{
+    return SUDO_MODE;
+}
+
+// path, 1=R,2=W, 0/1
+uint64 sys_chmod(void)
+{
+  uint64 path;
+  int _mode;
+  int val;
+  argaddr(0, &path);
+  argint(1, &_mode);
+  uint mode = (uint)(_mode);
+  argint(2, &val);
+
+  // copyin path
+  char buf[MAXPATH];
+  if(copyinstr(myproc()->pagetable, buf, path, MAXPATH) < 0) {
+    return -1;
+  }
+
+  return kchmod(buf, mode, val);
+}
+
 uint64
 sys_exit(void)
 {

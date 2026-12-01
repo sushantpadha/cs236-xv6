@@ -26,6 +26,7 @@ struct inode {
   short minor;
   short nlink;
   uint size;
+  uint perms;
   uint addrs[NDIRECT+1];
 };
 

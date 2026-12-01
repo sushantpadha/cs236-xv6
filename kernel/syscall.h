@@ -20,3 +20,8 @@
 #define SYS_link   19
 #define SYS_mkdir  20
 #define SYS_close  21
+#define SYS_fstrace 22
+#define SYS_sudo 23
+#define SYS_unsudo 24
+#define SYS_chmod 25
+#define SYS_get_sudo_level 26

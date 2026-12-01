@@ -42,3 +42,8 @@ entry("getpid");
 entry("sbrk");
 entry("pause");
 entry("uptime");
+entry("fstrace");
+entry("sudo");
+entry("unsudo");
+entry("chmod");
+entry("get_sudo_level");

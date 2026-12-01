@@ -47,3 +47,8 @@ void printf(const char*, ...) __attribute__ ((format (printf, 1, 2)));
 // umalloc.c
 void* malloc(uint);
 void free(void*);
+void fstrace(int fd, int arg);
+void sudo();
+void unsudo();
+int chmod(char *, uint, int);
+int get_sudo_level(void);

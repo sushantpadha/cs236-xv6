@@ -21,6 +21,8 @@
 #include "buf.h"
 #include "file.h"
 
+int SUDO_MODE = 0; // ! 0 or 1
+
 #define min(a, b) ((a) < (b) ? (a) : (b))
 // there should be one superblock per disk device, but we run with
 // only one device
@@ -209,6 +211,7 @@ ialloc(uint dev, short type)
     if(dip->type == 0){  // a free inode
       memset(dip, 0, sizeof(*dip));
       dip->type = type;
+      dip->perms = 
       log_write(bp);   // mark it allocated on the disk
       brelse(bp);
       return iget(dev, inum);
@@ -236,6 +239,7 @@ iupdate(struct inode *ip)
   dip->minor = ip->minor;
   dip->nlink = ip->nlink;
   dip->size = ip->size;
+  dip->perms = ip->perms;// !
   memmove(dip->addrs, ip->addrs, sizeof(ip->addrs));
   log_write(bp);
   brelse(bp);
@@ -309,6 +313,7 @@ ilock(struct inode *ip)
     ip->minor = dip->minor;
     ip->nlink = dip->nlink;
     ip->size = dip->size;
+    ip->perms = dip->perms;// !
     memmove(ip->addrs, dip->addrs, sizeof(ip->addrs));
     brelse(bp);
     ip->valid = 1;
@@ -485,6 +490,7 @@ stati(struct inode *ip, struct stat *st)
   st->type = ip->type;
   st->nlink = ip->nlink;
   st->size = ip->size;
+  st->perms = ip->perms;//!
 }
 
 // Read data from inode.
@@ -606,6 +612,12 @@ dirlink(struct inode *dp, char *name, uint inum)
   struct dirent de;
   struct inode *ip;
 
+  // ! need both R and W coz need to read dirent table haha
+  if (!CAN_RD(dp->perms) || !CAN_WR(dp->perms)) {
+    printf("dirlink: not enough permissions\n");
+    return -1;
+  }
+
   // Check that name is not present.
   if((ip = dirlookup(dp, name, 0)) != 0){
     iput(ip);
@@ -692,6 +704,11 @@ namex(char *path, int nameiparent, char *name)
       iunlock(ip);
       return ip;
     }
+    //!
+    if (!CAN_RD(ip->perms)) {
+      iunlockput(ip);
+      return 0;
+    }
     if((next = dirlookup(ip, name, 0)) == 0){
       iunlockput(ip);
       return 0;
@@ -717,4 +734,59 @@ struct inode*
 nameiparent(char *path, char *name)
 {
   return namex(path, 1, name);
+}
+
+// ! task 1
+uint get_block_addr(struct inode *ip, uint bi, int* cache)
+{
+  uint bn;
+
+  if(bi < NDIRECT){
+    bn = ip->addrs[bi];
+    *cache = in_cache(ip->dev, bn);
+    return bn;
+  }
+  bi -= NDIRECT;
+
+  if(bi < NINDIRECT){
+    // Load indirect block, allocating if necessary.
+    if((bn = ip->addrs[NDIRECT]) == 0){
+        return bn;
+    }
+    struct buf b;
+    memset(&b, 0, sizeof(struct buf));
+
+    b.blockno = bn; // indirect block
+    b.dev     = ip->dev;
+    // do a raw read
+    virtio_disk_rw(&b, 0);
+    bn = ((uint*)b.data)[bi];
+    *cache = in_cache(ip->dev, bn);
+    return bn;
+  }
+
+  panic("bmap: out of range");
+}
+
+// ! task 2
+int kchmod(char * path, uint mode, int val) {
+    // lookup path
+    // set value
+    // write back
+    struct inode* ip = namei(path);
+    if (ip == 0) {
+        return -1;
+    }
+    begin_op();
+    ilock(ip);
+    // basic valid checks!?
+    if (val == 1) {
+        ip->perms |= (mode == R_MODE ? R_BIT : W_BIT);
+    } else {
+        ip->perms &= ~(mode == W_MODE ? R_BIT : W_BIT);
+    }
+    iupdate(ip); // write back (calls log_write)
+    iunlockput(ip);
+    end_op();
+    return 0;
 }

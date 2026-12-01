@@ -151,3 +151,18 @@ bunpin(struct buf *b) {
 }
 
 
+int in_cache(uint dev, uint bno) {
+    acquire(&bcache.lock);
+
+    int found = 0;
+
+    struct buf *b;
+    // Is the block already cached?
+    for(b = bcache.head.next; b != &bcache.head; b = b->next){
+        if(b->dev == dev && b->blockno == bno && (b->valid == 1)) {
+            found = 1; break;
+        }
+    }
+    release(&bcache.lock);
+    return found;
+}

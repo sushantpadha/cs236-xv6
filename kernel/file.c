@@ -13,6 +13,8 @@
 #include "stat.h"
 #include "proc.h"
 
+extern int SUDO_MODE;
+
 struct devsw devsw[NDEV];
 struct {
   struct spinlock lock;
@@ -119,6 +121,10 @@ fileread(struct file *f, uint64 addr, int n)
     r = devsw[f->major].read(1, addr, n);
   } else if(f->type == FD_INODE){
     ilock(f->ip);
+    if (!CAN_RD(f->ip->perms)) {
+      iunlock(f->ip);
+      return -7;
+    } 
     if((r = readi(f->ip, 1, addr, f->off, n)) > 0)
       f->off += r;
     iunlock(f->ip);
@@ -146,6 +152,15 @@ filewrite(struct file *f, uint64 addr, int n)
       return -1;
     ret = devsw[f->major].write(1, addr, n);
   } else if(f->type == FD_INODE){
+
+    ilock(f->ip);
+    if (!CAN_WR(f->ip->perms)) {
+      iunlock(f->ip);
+      printf("filewrite: user can't write\n");
+      return -7;
+    }
+    iunlock(f->ip);
+
     // write a few blocks at a time to avoid exceeding
     // the maximum log transaction size, including
     // i-node, indirect block, allocation blocks,

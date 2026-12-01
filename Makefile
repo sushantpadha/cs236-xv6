@@ -145,6 +145,14 @@ UPROGS=\
 	$U/_logstress\
 	$U/_forphan\
 	$U/_dorphan\
+	$U/_p1a\
+	$U/_p1b\
+	$U/_p1c\
+	$U/_p1d\
+	$U/_p1e\
+	$U/_sudo\
+	$U/_unsudo\
+	$U/_chmod\
 
 fs.img: mkfs/mkfs README $(UPROGS)
 	mkfs/mkfs fs.img README $(UPROGS)

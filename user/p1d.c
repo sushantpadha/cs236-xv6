@@ -20,8 +20,8 @@ int main() {
     exit(1);
   }
 
-  char buf[10];
-  read(fd2, buf, 10);
+  char buf[2048];
+  read(fd2, buf, 2048);
 
   fstrace(fd, -1);
   fstrace(fd2, -1);

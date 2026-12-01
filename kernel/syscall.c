@@ -101,6 +101,11 @@ extern uint64 sys_unlink(void);
 extern uint64 sys_link(void);
 extern uint64 sys_mkdir(void);
 extern uint64 sys_close(void);
+extern uint64 sys_fstrace(void);
+extern uint64 sys_sudo(void);
+extern uint64 sys_unsudo(void);
+extern uint64 sys_chmod(void);
+extern uint64 sys_get_sudo_level(void);
 
 // An array mapping syscall numbers from syscall.h
 // to the function that handles the system call.
@@ -126,6 +131,11 @@ static uint64 (*syscalls[])(void) = {
 [SYS_link]    sys_link,
 [SYS_mkdir]   sys_mkdir,
 [SYS_close]   sys_close,
+[SYS_fstrace]   sys_fstrace,
+[SYS_sudo]   sys_sudo,
+[SYS_unsudo]   sys_unsudo,
+[SYS_chmod]   sys_chmod,
+[SYS_get_sudo_level]   sys_get_sudo_level,
 };
 
 void

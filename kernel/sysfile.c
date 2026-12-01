@@ -503,3 +503,38 @@ sys_pipe(void)
   }
   return 0;
 }
+
+// ! task 1
+uint64 sys_fstrace() {
+    int fd, arg;
+    argint(0, &fd);
+    argint(1, &arg);
+    
+    struct proc* p = myproc();
+    int pid = p->pid; // fuck locks
+    
+    struct file* f = (struct file*)p->ofile[fd];
+    uint64 fdptr = (uint64)f;
+
+    if (f->type != FD_INODE) { return -1; }
+    ilock(f->ip);
+    uint off   = f->off;
+    uint inum  = f->ip->inum;
+    uint size  = f->ip->size;
+    uint refc  = f->ip->ref;
+
+    if (arg == -1 || (arg >= 0 && arg < size)) {
+        uint rf = (arg == -1) ? off : arg;
+        uint bi = rf/BSIZE;
+        int cache = 0;
+        uint bn = get_block_addr(f->ip, bi, &cache);
+
+        printf("pid: %d\nfd: %d\nfile struct address: %p\noffset in file struct: %d\ninode number: %d\nfile size: %dB\nref count of inode: %d\narg offset: %d\nindex of block in inode: %d\nblock address on disk: %d\nblock is in cache?: %s\n",
+    pid, fd, (void*)fdptr, off, inum, size, refc, rf, bi, bn, cache ? "yes" : "no");
+    }
+    else {
+        printf("arg out of range\n");
+    }
+    iunlock(f->ip);
+    return 0;
+}

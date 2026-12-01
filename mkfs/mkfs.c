@@ -167,6 +167,7 @@ main(int argc, char *argv[])
   off = xint(din.size);
   off = ((off/BSIZE) + 1) * BSIZE;
   din.size = xint(off);
+  din.perms = xshort(0 | R_BIT); // read perms only
   winode(rootino, &din);
 
   balloc(freeblock);

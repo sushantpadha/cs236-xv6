@@ -28,6 +28,8 @@ struct superblock {
 #define NINDIRECT (BSIZE / sizeof(uint))
 #define MAXFILE (NDIRECT + NINDIRECT)
 
+#define _DINODE_SIZE 128
+
 // On-disk inode structure
 struct dinode {
   short type;           // File type
@@ -36,6 +38,10 @@ struct dinode {
   short nlink;          // Number of links to inode in file system
   uint size;            // Size of file (bytes)
   uint addrs[NDIRECT+1];   // Data block addresses
+
+  uint perms; // 0=R,1=W
+
+  char pad[_DINODE_SIZE - sizeof(short)*4 - sizeof(uint)*(NDIRECT+1) - sizeof(uint)*2];
 };
 
 // Inodes per block.

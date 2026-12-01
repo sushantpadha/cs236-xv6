@@ -46,7 +46,7 @@ ls(char *path)
   switch(st.type){
   case T_DEVICE:
   case T_FILE:
-    printf("%s %d %d %d\n", fmtname(path), st.type, st.ino, (int) st.size);
+    printf("%d %d %s %d %d %d\n", (st.perms&R_BIT?1:0), (st.perms&W_BIT?1:0), fmtname(path), st.type, st.ino, (int) st.size);
     break;
 
   case T_DIR:
@@ -57,7 +57,8 @@ ls(char *path)
     strcpy(buf, path);
     p = buf+strlen(buf);
     *p++ = '/';
-    while(read(fd, &de, sizeof(de)) == sizeof(de)){
+    int rc;
+    while((rc = read(fd, &de, sizeof(de))) == sizeof(de)){
       if(de.inum == 0)
         continue;
       memmove(p, de.name, DIRSIZ);
@@ -66,7 +67,10 @@ ls(char *path)
         printf("ls: cannot stat %s\n", buf);
         continue;
       }
-      printf("%s %d %d %d\n", fmtname(buf), st.type, st.ino, (int) st.size);
+      printf("%d %d %s %d %d %d\n",(st.perms&R_BIT?1:0), (st.perms&W_BIT?1:0),  fmtname(buf), st.type, st.ino, (int) st.size);
+    }
+    if (rc == -7) {
+        printf("ls: directory unreadable\n");
     }
     break;
   }
