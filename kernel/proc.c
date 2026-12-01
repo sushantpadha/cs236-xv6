@@ -26,6 +26,8 @@ extern char trampoline[]; // trampoline.S
 // must be acquired before any p->lock.
 struct spinlock wait_lock;
 
+int get_pidx(struct proc *p) { return (int)(p - proc); }
+
 // Allocate a page for each process's kernel stack.
 // Map it high in memory, followed by an invalid
 // guard page.
@@ -112,6 +114,7 @@ allocproc(void)
   struct proc *p;
 
   for(p = proc; p < &proc[NPROC]; p++) {
+    printf("allocproc: index %d\n", (int)(p - proc));
     acquire(&p->lock);
     if(p->state == UNUSED) {
       goto found;
@@ -122,9 +125,10 @@ allocproc(void)
   return 0;
 
 found:
-  p->pid = allocpid();
+  p->pid   = allocpid();
   p->state = USED;
-  // WPTHREAD
+  p->tgid  = p->pid;
+  p->thread_count = 1;
 
   // Allocate a trapframe page.
   if((p->trapframe = (struct trapframe *)kalloc()) == 0){
@@ -166,6 +170,8 @@ freeproc(struct proc *p)
       uvmunmap(p->pagetable, TRAPFRAME((int) (p - proc)), 1, 0);
     }
   }
+  p->tgid = 0;
+  p->thread_count = 0;
   p->pagetable = 0;
   p->sz = 0;
   p->pid = 0;
@@ -271,7 +277,9 @@ kfork(void)
   struct proc *p = myproc();
 
   // If not main thread, cannot fork
-  // WPTHREAD
+  if (p->tgid != p->pid) {
+      return -1;
+  }
 
   // Allocate process.
   if((np = allocproc()) == 0){
@@ -324,9 +332,15 @@ reparent(struct proc *p)
 
   for(pp = proc; pp < &proc[NPROC]; pp++){
     if(pp->parent == p){
-      // WPTHREAD
-      pp->parent = initproc;
-      wakeup(initproc);
+      // ! for child threads, kill and set to UNUSED
+      if (pp->tgid == p->pid) {
+          kkill(pp->pid);
+          pp->state = UNUSED;
+      }
+      else {
+        pp->parent = initproc;
+        wakeup(initproc);
+      }
     }
   }
 }
@@ -385,6 +399,12 @@ kwait(uint64 addr)
   int havekids, pid;
   struct proc *p = myproc();
 
+  acquire(&p->lock);
+  if (p->tgid != p->pid) {
+      release(&p->lock);
+      return -1;
+  }
+
   acquire(&wait_lock);
 
   for(;;){
@@ -396,6 +416,12 @@ kwait(uint64 addr)
         acquire(&pp->lock);
 
         // WPTHREAD
+        // ! we caught a thread; dont proceed coz wait does a lot of EXTRA stuff
+        // ! so its wrong semantics to use wait to reap threads
+        if (pp->tgid != pp->pid) {
+            release(&pp->lock);
+            continue;
+        }
 
         havekids = 1;
         if(pp->state == ZOMBIE){
@@ -545,7 +571,11 @@ forkret(void)
 
   // return to user space, mimicing usertrap()'s return.
   prepare_return();
-  // WPTHREAD
+//   printf("[pid %d, idx %d] returning from forkret: %p\n", p->pid, get_pidx(p), (void *)TRAPFRAME(get_pidx(p)));
+
+  // ! write TF VA to sscratch
+  w_sscratch((uint64)TRAPFRAME(get_pidx(p)));
+
   uint64 satp = MAKE_SATP(p->pagetable);
   uint64 trampoline_userret = TRAMPOLINE + (userret - trampoline);
   ((void (*)(uint64))trampoline_userret)(satp);
@@ -609,6 +639,7 @@ kkill(int pid)
   struct proc *p;
 
   for(p = proc; p < &proc[NPROC]; p++){
+    printf("kkill: pid %d\n", p->pid);
     acquire(&p->lock);
     if(p->pid == pid){
       p->killed = 1;
@@ -703,16 +734,148 @@ procdump(void)
   }
 }
 
+// ! task 1
+static struct proc*
+alloctd(struct proc *parent)
+{
+  struct proc *p;
+
+  for(p = proc; p < &proc[NPROC]; p++) {
+    acquire(&p->lock);
+    if(p->state == UNUSED) {
+      goto found;
+    } else {
+      release(&p->lock);
+    }
+  }
+  return 0;
+
+found:
+  p->pid = allocpid();
+  p->state = USED;
+  p->tgid  = p->pid;
+  p->thread_count = 1;
+
+  // Allocate a trapframe page.
+  if((p->trapframe = (struct trapframe *)kalloc()) == 0){
+    freeproc(p);
+    release(&p->lock);
+    return 0;
+  }
+
+  // ! copy parents pagetable
+  p->pagetable = parent->pagetable;
+
+  // ! setup context
+  memset(&p->context, 0, sizeof(p->context));
+  p->context.ra = (uint64)(forkret);
+  p->context.sp = p->kstack + PGSIZE;
+
+  return p;
+}
+
 int
 clone(uint64 fn, uint64 arg, uint64 stack)
 {
-  // WPTHREAD
-  return -1;
+  int i, tid;
+  struct proc *np;
+  struct proc *p = myproc();
+
+  // If not main thread, cannot fork
+  if (p->tgid != p->pid) {
+      return -1;
+  }
+
+  // Allocate process.
+  if((np = alloctd(p)) == 0){
+    return -1;
+  }
+
+  // ! set sz to same
+  np->sz = p->sz;
+
+  // ! copy trapframe for now
+  *(np->trapframe) = *(p->trapframe);
+
+  // ! stack page already been alloc'ed and mapped
+
+  // ! setup thread to execute at fn, with arg, and stack
+  np->trapframe->epc = (uint64)fn;
+  np->trapframe->sp = stack;
+  np->trapframe->a0 = arg;   // first arg to main is ptr (to int)
+
+  // increment reference counts on open file descriptors.
+  for(i = 0; i < NOFILE; i++)
+    if(p->ofile[i])
+      np->ofile[i] = filedup(p->ofile[i]);
+  np->cwd = idup(p->cwd);
+
+  safestrcpy(np->name, p->name, sizeof(p->name));
+
+  tid = np->pid;
+
+  release(&np->lock);
+
+  acquire(&wait_lock);
+  np->parent = p;
+  release(&wait_lock);
+
+  acquire(&np->lock);
+  np->state = RUNNABLE;
+  release(&np->lock);
+
+  return tid;
 }
 
 int
 join(void)
 {
-  // WPTHREAD
+  struct proc *pp;
+  int haveworkers, pid;
+  struct proc *p = myproc();
+  if (p->pid != p->tgid || p->thread_count < 2) {
+      return -1;
+  }
+
+  acquire(&wait_lock);
+  for(;;){
+    haveworkers = 0;
+    for(pp = proc; pp < &proc[NPROC]; pp++){
+      if(pp->parent == p){
+        // make sure the child isn't still in exit() or swtch().
+        acquire(&pp->lock);
+
+        // ! we caught a thread; dont proceed coz wait does a lot of EXTRA stuff
+        // ! so its wrong semantics to use wait to reap threads
+        if (pp->tgid != p->pid) {
+            release(&pp->lock);
+            continue;
+        }
+
+        haveworkers = 1;
+        if(pp->state == ZOMBIE){
+          pid = pp->pid;
+          // ! aint reading nothing
+          acquire(&p->lock);
+          p->thread_count--;
+          release(&p->lock);
+
+          freeproc(pp);
+          release(&pp->lock);
+          release(&wait_lock);
+          return pid;
+        }
+        release(&pp->lock);
+      }
+    }
+
+    if(!haveworkers || killed(p)){
+      release(&wait_lock);
+      return -1;
+    }
+    
+    // Wait for a child to exit.
+    sleep(p, &wait_lock);  //DOC: wait-sleep
+  }
   return -1;
 }

@@ -88,7 +88,10 @@ usertrap(void)
 
   prepare_return();
 
-  // WPTHREAD
+  // ! write TF VA to sscratch
+  w_sscratch((uint64)TRAPFRAME(get_pidx(p)));
+
+//   printf("[pid %d] returning from usertrap, sscratch=%p\n", p->pid, (void *)r_sscratch());
   // the user page table to switch to, for trampoline.S
   uint64 satp = MAKE_SATP(p->pagetable);
 
